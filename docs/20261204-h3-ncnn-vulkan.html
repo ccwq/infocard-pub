@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="main">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="slug" content="h3-ncnn-vulkan">
+  <meta name="theme-color" content="#c8102e">
+  <title>h3-ncnn-vulkan — 把 128GB 的 MiniMax-H3 塞进 Vulkan 显卡</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600;700&family=IBM+Plex+Sans:wght@300;400;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root{--red:#c8102e;--black:#0a0a0a;--white:#f5f2ec;--gray-1:#171717;--gray-2:#2b2b2b;--gray-3:#666;--gray-4:#aaa;--gray-5:#ddd;--accent:#0036a3;--green:#006b3c;--yellow:#e8c200;}
+    *{box-sizing:border-box;margin:0;padding:0}
+    body{font-family:'IBM Plex Sans',Helvetica,Arial,sans-serif;background:var(--black);color:var(--white);width:min(780px,100vw);margin:0 auto;overflow-x:hidden;-webkit-font-smoothing:antialiased}
+    .card{width:100%;max-width:100vw;border:3px solid var(--red);background:var(--white);color:var(--black)}
+    .header{display:grid;grid-template-columns:1.15fr 1.4fr .8fr;gap:10px;align-items:end;padding:16px 16px 12px;background:linear-gradient(180deg,var(--red),#a90f27);color:#fff}
+    .kicker{display:inline-block;background:#fff;color:var(--red);font-family:'IBM Plex Mono',monospace;font-size:9px;font-weight:700;letter-spacing:.12em;padding:3px 8px;margin-bottom:8px;text-transform:uppercase}
+    .header h1{font-size:24px;line-height:1.1;font-weight:700;letter-spacing:-.02em}
+    .header h1 span{color:#fff;display:block}
+    .header .sub{margin-top:6px;font-size:11px;letter-spacing:.06em;color:rgba(255,255,255,.88)}
+    .meta{text-align:right;font-family:'IBM Plex Mono',monospace;font-size:9px;letter-spacing:.08em;line-height:1.5;color:rgba(255,255,255,.78)}
+    .meta .rev{display:inline-block;margin-top:6px;background:#fff;color:var(--red);padding:2px 6px;font-weight:700}
+    .stats{display:grid;grid-template-columns:repeat(4,1fr);border-top:2px solid var(--red);border-bottom:1px solid #222;background:#121212}
+    .stat{padding:10px 8px;text-align:center;border-right:1px solid #2d2d2d}
+    .stat:last-child{border-right:none}
+    .stat .num{display:block;font-size:22px;line-height:1;font-weight:700;color:var(--red)}
+    .stat .lab{display:block;margin-top:4px;font-size:10px;color:#9a9a9a;line-height:1.2}
+    .warn{padding:10px 14px;border-top:1px solid #2b0f12;border-bottom:1px solid #2b0f12;background:#1a0a0a;color:#f2c6cc;font-size:11px;line-height:1.55}
+    .warn strong{color:#fff}
+    .section{padding:12px 14px;border-bottom:1px solid #e6e0d8}
+    .sec-title{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+    .sec-title .label{font-family:'IBM Plex Mono',monospace;font-size:8px;letter-spacing:.18em;text-transform:uppercase;color:var(--red);font-weight:700;white-space:nowrap}
+    .sec-title .line{height:1px;background:var(--red);flex:1;opacity:.9}
+    .sec-title .small{font-family:'IBM Plex Mono',monospace;font-size:8px;color:#777;white-space:nowrap}
+    .lead{background:var(--black);color:#fff;padding:12px 12px 11px;border-left:3px solid var(--red);margin-bottom:10px}
+    .lead .t{font-family:'IBM Plex Mono',monospace;font-size:8px;letter-spacing:.18em;color:#ff7f8e;margin-bottom:5px;text-transform:uppercase}
+    .lead p{font-size:10.5px;line-height:1.6;color:#e2e2e2}
+    .grid2{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+    .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+    .box{border:1px solid var(--gray-5);background:#f0ede6;padding:10px}
+    .box.dark{background:#151515;color:#f3f3f3;border-color:#2b2b2b}
+    .box.red{border-left:3px solid var(--red)}
+    .box.green{border-left:3px solid var(--green)}
+    .box.blue{border-left:3px solid var(--accent)}
+    .box.yellow{border-left:3px solid var(--yellow)}
+    .h2{font-size:15px;line-height:1.2;font-weight:700;letter-spacing:-.02em;margin-bottom:6px}
+    .p{font-size:10.5px;line-height:1.55;color:#444}
+    .p.light{color:#d7d7d7}
+    .kv{display:grid;grid-template-columns:110px 1fr;gap:6px;font-size:9.5px;padding:4px 0;border-bottom:1px solid #ddd;align-items:start}
+    .k{font-family:'IBM Plex Mono',monospace;color:var(--accent);white-space:nowrap}
+    .v{color:#444;text-align:right;overflow-wrap:anywhere}
+    .badges{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+    .badge{font-family:'IBM Plex Mono',monospace;font-size:7.5px;letter-spacing:.08em;text-transform:uppercase;padding:2px 6px;border:1px solid currentColor}
+    .b-read{color:var(--green)}.b-write{color:var(--red)}.b-exec{color:var(--accent)}.b-net{color:#555}
+    .arch{border:1px solid var(--gray-5);padding:10px;background:#faf8f3;font-family:'IBM Plex Mono',monospace;margin-bottom:0}
+    .node{display:flex;justify-content:space-between;align-items:center;padding:7px 9px;margin-bottom:2px;font-size:8.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;background:#dedad2}
+    .node.dark{background:var(--black);color:#fff}.node.dark .tag{background:var(--red);color:#fff}.tag{font-size:7px;padding:1px 4px;background:#bcbcbc}
+    .arrow{text-align:center;color:#777;font-size:8px;padding:2px 0;line-height:1.5}
+    .children{display:grid;grid-template-columns:repeat(3,1fr);gap:3px;margin-top:2px}
+    .child{background:var(--accent);color:#fff;padding:5px 4px;text-align:center;font-size:7.5px;font-weight:700;letter-spacing:.04em}
+    .code{background:#171717;color:#c7f1c7;font-family:'IBM Plex Mono',monospace;font-size:8.5px;line-height:1.6;padding:10px 11px;overflow-x:auto;border:1px solid #222;white-space:pre-wrap;word-break:break-word}
+    .code .cm{color:#7f8c8d}
+    .table-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+    .table{width:100%;min-width:340px;border-collapse:collapse}
+    .table th{font-family:'IBM Plex Mono',monospace;font-size:8px;text-transform:uppercase;letter-spacing:.12em;color:#777;border-bottom:1px solid #111;padding:5px 6px 5px 0;text-align:left;white-space:nowrap}
+    .table td{font-size:9.5px;color:#444;border-bottom:1px solid #ddd;padding:5px 6px 5px 0;vertical-align:top;line-height:1.45}
+    .table td:first-child{font-family:'IBM Plex Mono',monospace;color:var(--accent);font-size:9px;padding-right:10px;white-space:nowrap}
+    .table .ok{color:var(--green);font-weight:700}
+    .table .warn2{color:#8b6800;font-weight:700}
+    .note{border-left:3px solid var(--yellow);background:#fff6cf;padding:8px 10px;font-size:9.5px;line-height:1.5;color:#222;margin-top:8px}
+    .note .nl{display:block;font-family:'IBM Plex Mono',monospace;font-size:8px;font-weight:700;letter-spacing:.1em;color:#8b6800;margin-bottom:3px;text-transform:uppercase}
+    .list{display:grid;gap:7px}
+    .item{display:grid;grid-template-columns:22px 1fr;gap:7px;align-items:start}
+    .num{font-family:'IBM Plex Mono',monospace;font-size:10px;font-weight:700;color:var(--red);padding-top:1px}
+    .it-title{font-size:10px;font-weight:700;color:var(--black);display:block}
+    .it-desc{font-size:9px;color:#666;line-height:1.5}
+    .flow{display:grid;grid-template-columns:repeat(5,1fr);gap:4px}
+    .flow .s{background:#ddd8cf;padding:8px 6px;text-align:center;position:relative;font-family:'IBM Plex Mono',monospace;text-transform:uppercase;font-size:8px;font-weight:700;letter-spacing:.04em}
+    .flow .s:not(:last-child)::after{content:'→';position:absolute;right:-7px;top:50%;transform:translateY(-50%);color:#888;font-size:10px}
+    .flow .n{display:block;font-size:14px;color:var(--red);line-height:1;margin-bottom:2px}
+    .flow .sub{display:block;font-size:7px;color:#777;text-transform:none;letter-spacing:.05em;margin-top:2px}
+    .footer{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;padding:12px 14px;border-top:1px solid #111;background:#faf8f3}
+    .foot{font-family:'IBM Plex Mono',monospace;font-size:8px;color:#666;line-height:1.6}
+    .foot a{color:var(--accent);text-decoration:none;overflow-wrap:anywhere}
+    .center{text-align:center}.right{text-align:right}
+    .pill{display:inline-block;font-family:'IBM Plex Mono',monospace;font-size:7.5px;padding:2px 6px;letter-spacing:.08em;text-transform:uppercase;background:var(--black);color:#fff;margin:1px}
+    .pill.red{background:var(--red)}.pill.blue{background:var(--accent)}.pill.green{background:var(--green)}.pill.out{background:transparent;color:#111;border:1px solid #111}
+    .mt12{margin-top:12px}
+    .tight{margin-bottom:0}
+    .save-btn{position:fixed;right:18px;bottom:18px;z-index:999;background:linear-gradient(135deg,#1a1a1a,#333);color:#fff;border:none;border-radius:8px;padding:12px 18px;font-family:'IBM Plex Mono',monospace;font-size:12px;font-weight:700;letter-spacing:.06em;cursor:pointer;box-shadow:0 8px 20px rgba(0,0,0,.18)}
+    .page{padding-bottom:9rem}
+    @media (max-width:760px){body{width:100%}.grid2>*,.grid3>*{min-width:0}.header{grid-template-columns:1fr;align-items:start}.meta{text-align:left}.stats{grid-template-columns:repeat(2,1fr)}.stat:nth-child(2n){border-right:none}.stat:nth-child(-n+2){border-bottom:1px solid #2d2d2d}.grid2,.grid3,.children,.footer,.flow{grid-template-columns:1fr}.flow .s:not(:last-child)::after{content:'↓';right:auto;left:50%;top:auto;bottom:-11px;transform:translateX(-50%)}.footer{text-align:left}.right,.center{text-align:left}.page{padding-bottom:8rem}.save-btn{right:10px;bottom:10px}}
+  </style>
+</head>
+<body>
+  <div class="card page" id="card-root">
+    <div class="header">
+      <div>
+        <div class="kicker">OPEN SOURCE · VULKAN INFERENCE</div>
+        <h1>h3-ncnn-vulkan<br><span>把 128GB 的 MiniMax-H3 塞进 Vulkan 显卡</span></h1>
+        <div class="sub">文生视频+立体声 · 首尾帧/多模态参考 · 无 CUDA / PyTorch / Python 依赖</div>
+      </div>
+      <div></div>
+      <div class="meta">
+        <div>2026.12.04</div>
+        <div>GITHUB · NIHUI/H3-NCNN-VULKAN</div>
+        <div class="rev">REV. 1.0</div>
+      </div>
+    </div>
+
+    <div class="stats">
+      <div class="stat"><span class="num">1,559</span><span class="lab">Stars<br>2026-12-04 快照</span></div>
+      <div class="stat"><span class="num">Apache-2.0</span><span class="lab">源码许可<br>权重另有社区许可</span></div>
+      <div class="stat"><span class="num">~128GB</span><span class="lab">T2VA 模型下载<br>完整目录约 206GB</span></div>
+      <div class="stat"><span class="num">BF16/FP32</span><span class="lab">官方转换精度<br>非低比特量化</span></div>
+    </div>
+
+    <div class="warn"><strong>口径澄清：</strong>「3GB 显存跑满血 H3」是自媒体标题口径。官方 README 给出的是<strong>磁盘流式权重下的规划预算</strong>：最低档 640×352/124 帧约需 1.4GiB RAM + 2.3GiB VRAM，但同一节明确注明 OS 与驱动需额外容量、映射权重页可能常驻内存导致<strong>进程实际 RAM 超出预算</strong>，分页时还需 <strong>数十 GiB 临时磁盘</strong>（<code style="color:#f2c6cc">H3_WEIGHT_TMPDIR</code>）。</div>
+
+    <section class="section">
+      <div class="sec-title"><span class="label">01 · 速览</span><div class="line"></div><span class="small">Overview</span></div>
+      <div class="lead"><div class="t">一句话</div><p>h3-ncnn-vulkan 是 nihui 用 ncnn 框架对 MiniMax-H3 的第三方推理实现：文生视频+音频（T2VA）、首尾帧生视频（FL2VA）、图片/视频/音频参考（Ref2VA）三种工作流，官方要求支持 Vulkan 的 GPU 与驱动；能否顺利运行取决于具体设备的驱动与可用资源，推理不依赖 CUDA、PyTorch、Python 或 FFmpeg。代价是：权重按官方 BF16/FP32 转换精度提供、不做低比特量化，模型下载以百 GB 计，性能靠磁盘流式与分块推理换回来。</p></div>
+      <div class="grid3">
+        <div class="box"><div class="h2">精度处理</div><div class="p">官方 README 给出的转换精度：文本编码器与 DiT 为 <strong>BF16</strong>，视觉编码器与 VAE 为 <strong>FP32</strong>——不是 INT8/INT4 量化。就本仓库发布的权重而言「不量化」成立，但换来的是巨大下载与内存压力；上游原始权重精度官方未说明，不作推断。</div></div>
+        <div class="box"><div class="h2">动态规格</div><div class="p">分辨率与帧数动态：从 384×256/56 帧到 1920×1088/243 帧（约 10 秒）皆可；通过中间关键帧拼接可到 489 帧（约 20 秒）长视频，输出有损 WebM 或无损 Matroska。</div></div>
+        <div class="box"><div class="h2">可选项</div><div class="p">LoRA 适配器（可叠加、可调强度）、rough 模式复用 K/V 加速（4 档，可能改变运动与声音）、便携 BF16 modulation bank 跨机复用、pi-H3 少步适配器可选加速。</div></div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="sec-title"><span class="label">02 · 数字口径核对</span><div class="line"></div><span class="small">Claims Audit</span></div>
+      <div class="grid2">
+        <div class="box red tight">
+          <div class="h2">自媒体标题 vs 官方文档</div>
+          <div class="table-wrap"><table class="table">
+            <tr><th>说法</th><th>来源</th><th>官方口径</th></tr>
+            <tr><td>3GB 显存</td><td>零度博客标题</td><td><span class="warn2">特定条件</span>：仅最低分辨率档 + 磁盘流式 + 规划预算（640×352/124 帧约 2.3GiB VRAM）；需求随分辨率/帧数规格而变，1080p/243 帧约 26GiB</td></tr>
+            <tr><td>约 1.7GB 系统内存</td><td>零度博客</td><td><span class="warn2">规划预算</span>：最低档 1.4GiB RAM；官方注明进程 RAM 可能超出规划预算</td></tr>
+            <tr><td>5 秒视频</td><td>零度博客</td><td><span class="ok">对得上</span>：124 帧 @24fps = 5.17 秒</td></tr>
+            <tr><td>不量化</td><td>零度博客</td><td><span class="ok">成立</span>：官方 README 明确 BF16/FP32 转换精度，未做低比特量化</td></tr>
+            <tr><td>不蒸馏</td><td>零度博客</td><td><span class="warn2">未核实</span>：官方无直接表述；pi-H3 少步适配器属可选加速，不足以证实或证伪</td></tr>
+            <tr><td>核显也能跑</td><td>零度博客</td><td><span class="warn2">门槛说法</span>：官方只要求「支持 Vulkan 的 GPU 和驱动」，未按厂商背书具体型号</td></tr>
+            <tr><td>AMD/Intel/NVIDIA 通吃</td><td>零度博客</td><td><span class="ok">架构上成立</span>：Vulkan 跨厂商；实际表现随驱动/型号而异，官方 benchmark 只覆盖 2 款显卡</td></tr>
+          </table></div>
+        </div>
+        <div>
+          <div class="box tight"><div class="h2">官方预算表（节选，磁盘流式）</div>
+          <div class="table-wrap"><table class="table">
+            <tr><th>分辨率</th><th>帧数</th><th>时长</th><th>RAM</th><th>VRAM</th></tr>
+            <tr><td>640×352</td><td>124</td><td>5.17s</td><td>1408MiB</td><td>2304MiB</td></tr>
+            <tr><td>832×480</td><td>124</td><td>5.17s</td><td>1408MiB</td><td>3584MiB</td></tr>
+            <tr><td>1280×736</td><td>124</td><td>5.17s</td><td>1664MiB</td><td>6784MiB</td></tr>
+            <tr><td>1920×1088</td><td>124</td><td>5.17s</td><td>3200MiB</td><td>13952MiB</td></tr>
+            <tr><td>1920×1088</td><td>243</td><td>10.13s</td><td>3200MiB</td><td>26496MiB</td></tr>
+            <tr><td>1280×736</td><td>489拼接</td><td>20.38s</td><td>1792MiB</td><td>9984MiB</td></tr>
+          </table></div>
+          <div class="p" style="margin-top:6px;font-size:9px">预设条件：24fps、默认 50 调度点、BF16 modulation bank、rough mode 0、WebM 输出；预算向上取整到 128MiB。</div></div>
+          <div class="note"><span class="nl">别忘了隐藏成本</span>除模型文件本身（T2VA 约 128GB），磁盘流式分页还需预留<strong>数十 GiB 临时空间</strong>（H3_WEIGHT_TMPDIR 指向的磁盘目录），OS 与 Vulkan 驱动也要额外容量——「刚好 3GB 显存的机器」并不等于能顺利跑完。</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="sec-title"><span class="label">03 · 部署分流</span><div class="line"></div><span class="small">Two Paths</span></div>
+      <div class="grid2">
+        <div class="box green tight">
+          <div class="h2">路径 A · 一键客户端（新手）</div>
+          <div class="list">
+            <div class="item"><span class="num">01</span><div><span class="it-title">LocModel v3.7.1（第三方客户端）</span><span class="it-desc">零度博客称其已内置 h3-ncnn-vulkan 推理引擎，装完在「视频 → 有声视频」里触发模型下载。此为二手来源说法，以 locmodel.com 官网为准。</span></div></div>
+            <div class="item"><span class="num">02</span><div><span class="it-title">模型下载 100+GB</span><span class="it-desc">首次启动自动下载，需大硬盘；博客提示海外网络才能下载。</span></div></div>
+            <div class="item"><span class="num">03</span><div><span class="it-title">适合</span><span class="it-desc">不想碰命令行的用户；该客户端是否提供分辨率、帧数与调度等精细配置，未在官方渠道核实。</span></div></div>
+          </div>
+        </div>
+        <div class="box blue tight">
+          <div class="h2">路径 B · 官方手动部署（推荐进阶）</div>
+          <div class="list">
+            <div class="item"><span class="num">01</span><div><span class="it-title">下载可执行包</span><span class="it-desc">GitHub Releases 提供 Linux x86-64（glibc ≥ 2.28）、macOS universal（Apple silicon + Intel）、Windows x86-64 三种 ZIP；也可从源码构建。</span></div></div>
+            <div class="item"><span class="num">02</span><div><span class="it-title">放好模型目录</span><span class="it-desc">models/ 目录与可执行文件同级（默认模型路径 models/h3，可用 -m 改）；fixed-build 文件必须保留，运行时用于校验 bank 与计算其他调度。</span></div></div>
+            <div class="item"><span class="num">03</span><div><span class="it-title">系统要求</span><span class="it-desc">支持 Vulkan 的 GPU + 驱动；按工作流预留模型磁盘 + 数十 GiB 流式临时盘；RAM/VRAM 按目标分辨率帧数估算。</span></div></div>
+          </div>
+        </div>
+      </div>
+      <div class="note" style="border-left-color:var(--red);background:#fdecef"><span class="nl" style="color:var(--red)">分流判断</span>想快速出片选 A；分辨率、帧数、调度步数、LoRA、rough 模式等参数由官方命令行暴露（动态规格、关键帧拼接、--estimate-memory 均以 CLI 为入口），路径 A 是否提供等价配置未核实。</div>
+    </section>
+
+    <section class="section">
+      <div class="sec-title"><span class="label">04 · 模型下载方案</span><div class="line"></div><span class="small">Model Plans</span></div>
+      <div class="grid2">
+        <div>
+          <div class="table-wrap"><table class="table">
+            <tr><th>方案</th><th>追加内容</th><th>体量</th></tr>
+            <tr><td>A · T2VA</td><td>文生视频+音频：processor / text_encoder / VAE decoder / audio_vae decoder / fl2va transformer 核心与 BF16 bank</td><td>约 128GB</td></tr>
+            <tr><td>B · +FL2VA</td><td>vision 编码器、空间 VAE 编码器、video bank——首尾帧控制</td><td>+约 2.9GB</td></tr>
+            <tr><td>B+ · +Ref2VA</td><td>ref2va 核心、音频 VAE 编码器、both bank——图片+音频参考</td><td>+约 70GB</td></tr>
+            <tr><td>C · 全量</td><td>h3/* 全部：含视频参考的 temporal 编码器、pi-H3、LoRA 相关</td><td>约 206GB</td></tr>
+          </table></div>
+          <div class="badges"><span class="badge b-net">HF: NIHUI-SZYL/H3-NCNN</span><span class="badge b-read">ModelScope 镜像可用</span></div>
+        </div>
+        <div class="code">pip install -U huggingface_hub
+<span class="cm"># 方案 A：T2VA 基础集（约 128GB）</span>
+hf download nihui-szyl/h3-ncnn --local-dir models \
+    --include 'h3/LICENSE' \
+    --include 'h3/NOTICE' \
+    --include 'h3/processor/*' \
+    --include 'h3/text_encoder/*' \
+    --include 'h3/vae/decoder.ncnn.*' \
+    --include 'h3/audio_vae/decoder.ncnn.*' \
+    --include 'h3/transformer/fl2va/transformer-core.ncnn.*' \
+    --include 'h3/transformer/fl2va/fixed-build/modulations.ncnn.*' \
+    --include 'h3/transformer/fl2va/fixed-modulations-bf16-steps50-none.bin'
+
+<span class="cm"># 方案 C：一键全量（约 206GB）</span>
+hf download nihui-szyl/h3-ncnn --local-dir models \
+    --include 'h3/*'</div>
+        <div class="note"><span class="nl">License 路径</span>模型目录内含 LICENSE 与 NOTICE：权重使用受 <strong>MiniMax H3 Community License</strong>（含地区限制条款）约束，不随源码的 Apache-2.0 走。商用与再分发前须自行核对官方许可条款。</div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="sec-title"><span class="label">05 · 命令与验证</span><div class="line"></div><span class="small">Commands &amp; Verify</span></div>
+      <div class="grid2">
+        <div class="code tight">h3-ncnn-vulkan \
+    -p "A red ceramic teapot slowly rotates \
+on a pale oak table in daylight." \
+    -s 640,352 -f 124 -l 50 -r 2026 -g 0 \
+    -o teapot.webm
+<span class="cm"># -s 尺寸  -f 帧数  -l 调度点  -r 种子  -g GPU 序号</span>
+
+h3-ncnn-vulkan \
+    --estimate-memory --ram-budget 16384 \
+    --vram-budget 32768 \
+    -p "..." -s 1280,736 -f 124 -o teapot.webm
+<span class="cm"># 只估算不生成：报告各阶段峰值与流式/常驻两种口径</span></div>
+        <div>
+          <div class="box tight"><div class="h2">验证清单（可核对项）</div>
+          <div class="list">
+            <div class="item"><span class="num">01</span><div><span class="it-title">先估后跑</span><span class="it-desc">用 --estimate-memory 核对自己的分辨率/帧数是否超出 RAM/VRAM 预算；预算填 0 表示自动使用可用容量。</span></div></div>
+            <div class="item"><span class="num">02</span><div><span class="it-title">首尾帧与拼接</span><span class="it-desc">FL2VA 用 -i 传首/尾帧；多段关键帧用多个 -f 与每段 prompt，边界帧只计一次（官方示例：268 帧）。</span></div></div>
+            <div class="item"><span class="num">03</span><div><span class="it-title">多模态参考</span><span class="it-desc">Ref2VA 用 --reference-audio / --reference-video，prompt 中以 &lt;Picture 1&gt;、&lt;Audio 1&gt; 占位引用。</span></div></div>
+            <div class="item"><span class="num">04</span><div><span class="it-title">rough 模式取舍</span><span class="it-desc">--rough-mode 0-3 复用 K/V 提速，1-3 档缓存文本/参考行；可能改变运动与声音，默认缓存上限 6144MiB。</span></div></div>
+          </div></div>
+          <div class="box mt12"><div class="h2">部署流程</div><div class="flow">
+            <div class="s"><span class="n">1</span>下载包<span class="sub">Releases ZIP</span></div>
+            <div class="s"><span class="n">2</span>下模型<span class="sub">hf download</span></div>
+            <div class="s"><span class="n">3</span>放目录<span class="sub">models/ 同级</span></div>
+            <div class="s"><span class="n">4</span>先估算<span class="sub">estimate-memory</span></div>
+            <div class="s"><span class="n">5</span>生成<span class="sub">webm / mkv</span></div>
+          </div></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="sec-title"><span class="label">06 · 性能口径</span><div class="line"></div><span class="small">Benchmark vs Claims</span></div>
+      <div class="grid2">
+        <div class="box blue tight">
+          <div class="h2">项目自报 benchmark（README）</div>
+          <div class="p">832×480、124 帧、14GiB RAM 预算下，DiT 第二步耗时（秒/迭代，越低越好，20261201 版本）：</div>
+          <div class="table-wrap mt12"><table class="table">
+            <tr><th>实现</th><th>RX9060XT</th><th>RTX3060</th></tr>
+            <tr><td>stable-diffusion.cpp (vulkan)</td><td>83.81</td><td>375.59</td></tr>
+            <tr><td>h3-ncnn-vulkan</td><td>51.15</td><td>101.46</td></tr>
+          </table></div>
+          <div class="p mt12">FL2VA 832×480、56 帧、14GiB RAM 预算（RX9060XT）：stable-diffusion.cpp 基线 46.19 s/it；h3 rough 模式 0/1/2/3 分别为 25.50 / 23.54 / 22.53 / 19.43 s/it。</div>
+        </div>
+        <div class="box tight">
+          <div class="h2">怎么读这组数字</div>
+          <div class="list">
+            <div class="item"><span class="num">①</span><div><span class="it-title">项目 benchmark ≠ 你的实测</span><span class="it-desc">仅两款显卡、固定分辨率帧数、固定 RAM 预算与项目自建对比基线；驱动版本与调度参数都会改变结果。</span></div></div>
+            <div class="item"><span class="num">②</span><div><span class="it-title">来源文章暂无可复核数据</span><span class="it-desc">零度博客以「接下来实测」收尾，抓取页面仅含 prompt 示例，未见速度/显存数据，不能引用为实测依据。</span></div></div>
+            <div class="item"><span class="num">③</span><div><span class="it-title">对比对象是同类 Vulkan 实现</span><span class="it-desc">说明的是 ncnn 实现相对 stable-diffusion.cpp 的吞吐优势，不代表「人人可流畅实时生成」。</span></div></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="sec-title"><span class="label">07 · 许可与边界</span><div class="line"></div><span class="small">License &amp; Limits</span></div>
+      <div class="grid2">
+        <div class="box tight"><div class="h2">双层许可</div>
+          <div class="kv"><span class="k">源码</span><span class="v">Apache-2.0（ncnn、glslang 等第三方组件随包附带许可声明）</span></div>
+          <div class="kv"><span class="k">模型权重</span><span class="v">MiniMax H3 Community License：访问、使用、再分发受其条款与<strong>地区限制</strong>约束</span></div>
+          <div class="kv"><span class="k">LoRA 适配器</span><span class="v">由各发布方另行提供，许可逐个核对</span></div>
+          <div class="kv"><span class="k">上游模型</span><span class="v">MiniMax-H3 本体与文档归 MiniMaxAI</span></div>
+        </div>
+        <div class="box dark tight"><div class="h2">边界与现状</div>
+          <div class="p light">项目自述「更多功能与优化进行中」，创建于 2026-11-19，处于快速迭代期——命令行参数、bank 命名与预算表都可能随版本变化，部署时以当下 README 与 Release 说明为准。</div>
+          <div class="p light mt12">本卡不含独立实测数据：所有性能数字均标注为项目自报 benchmark 或来源转述，读者复现时应以自己硬件上 --estimate-memory 与实际生成结果为准。</div>
+          <div class="badges mt12"><span class="pill blue">VULKAN</span><span class="pill out">NCNN</span><span class="pill green">T2VA/FL2VA/REF2VA</span><span class="pill">LORA</span></div>
+        </div>
+      </div>
+    </section>
+
+    <div class="footer">
+      <div class="foot">SOURCE · <a href="https://github.com/nihui/h3-ncnn-vulkan">github.com/nihui/h3-ncnn-vulkan</a><br><a href="https://huggingface.co/nihui-szyl/h3-ncnn">huggingface.co/nihui-szyl/h3-ncnn</a><br><a href="https://www.freedidi.com/26223.html">freedidi.com/26223.html（二手口径）</a></div>
+      <div class="foot center">H3-NCNN-VULKAN · NCNN 推理实现<br>数字快照 2026-12-04</div>
+      <div class="foot right">HERMES INFOCARD · 2026-12-04<br>未含独立实测 · 许可双层</div>
+    </div>
+  </div>
+
+  <button class="save-btn" id="save-btn" onclick="saveCard()">保存 PNG</button>
+  <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+  <script>
+    function saveCard(){
+      const btn=document.getElementById('save-btn');
+      const card=document.getElementById('card-root');
+      btn.style.display='none';
+      html2canvas(card,{backgroundColor:null,scale:2,useCORS:true}).then(canvas=>{
+        const a=document.createElement('a');
+        a.download='h3-ncnn-vulkan-info-card.png';
+        a.href=canvas.toDataURL('image/png');
+        a.click();
+        btn.style.display='block';
+      }).catch(()=>{btn.style.display='block';});
+    }
+  </script>
+</body>
+</html>
