@@ -1,0 +1,437 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="ivy-architecture">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mira：一个任务怎么被拆给 Mira Bot、助手和会话，以及你怎么验收</title>
+<meta name="slug" content="mira-handoff">
+<meta name="theme-contract" content="theme/ivy-architecture.html">
+<style>
+:root{
+  --bg:#eef1f9;--paper:#ffffff;--ink:#0f1b2d;--muted:#54657e;--muted-strong:#3f4f68;--line:#c9d3e4;
+  --blue:#2563eb;--blue-soft:#dbe7fd;--blue-tint:#eaf1fe;
+  --purple:#7c3aed;--purple-soft:#e9e0fc;--purple-tint:#f2ecfe;--purple-hero:#6d28d9;
+  --green:#059669;--green-soft:#d7f0e6;--green-tint:#e6f6f0;
+  --red:#dc2626;--red-soft:#fbdcdc;--red-tint:#fdeaea;
+  --orange:#d97706;--orange-soft:#fce8cc;--orange-tint:#fdf1df;
+  --code:#0f1b2d;--code-ink:#e8eefb;--solid:#ffffff;--purple-wash:#f4ecff;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;line-height:1.62;overflow-x:hidden}
+.page{max-width:1120px;margin:0 auto;padding:24px 20px 90px}
+a{color:var(--blue)}
+code,pre{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+
+/* ---------- 头部 ---------- */
+.arch-header{border:1px solid var(--line);background:var(--paper);padding:20px 22px 16px}
+.kicker{font:700 11px ui-monospace,Menlo,monospace;letter-spacing:.16em;color:var(--purple)}
+@media(max-width:520px){.kicker{font-size:10px;letter-spacing:.12em}}
+.arch-header h1{margin:8px 0 8px;font-size:clamp(27px,4.2vw,46px);line-height:1.14;letter-spacing:-.02em;max-width:26ch;word-break:keep-all;overflow-wrap:anywhere;text-wrap:balance}
+.arch-header p.summary{margin:0;max-width:74ch;color:var(--muted-strong);font-size:14.5px}
+.verdict{border-left:4px solid var(--purple);background:var(--purple-tint);padding:11px 13px;margin:13px 0 0;font-size:14.5px;color:var(--ink)}
+.verdict b{color:var(--purple-hero)}
+.legend{display:flex;flex-wrap:wrap;gap:7px;margin-top:12px}
+.legend span{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);padding:5px 10px;font:700 11px ui-monospace,Menlo,monospace;color:var(--mututed-strong);border-radius:999px;background:var(--paper)}
+.legend span:nth-child(1){background:var(--blue-soft)}.legend span:nth-child(2){background:var(--purple-soft)}
+.legend span:nth-child(3){background:var(--green-soft)}.legend span:nth-child(4){background:var(--orange-soft)}
+.dot{width:9px;height:9px;border-radius:50%;display:inline-block}
+.dot.blue{background:var(--blue)}.dot.purple{background:var(--purple)}.dot.green{background:var(--green)}.dot.orange{background:var(--orange)}
+
+/* ---------- 速览 ---------- */
+.readmap{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;margin-top:15px}
+.readmap article{border:1px solid var(--line);background:var(--paper);padding:11px 12px}
+.readmap .k{font:700 10px ui-monospace,Menlo,monospace;letter-spacing:.12em;color:var(--purple);text-transform:uppercase}
+.readmap h3{margin:5px 0 5px;font-size:15.5px;line-height:1.3}
+.readmap p{margin:0;color:var(--muted);font-size:12.6px}
+.readmap .cite{color:var(--muted);font-size:11.5px;display:block;margin-top:5px}
+
+/* ---------- 分流提示 ---------- */
+.split{border:1px solid var(--line);background:var(--blue-tint);padding:13px 15px;margin-top:14px}
+.split h2{margin:0 0 6px;font-size:16px;color:var(--blue)}
+.split p{margin:0;color:var(--muted-strong);font-size:13.2px}
+
+/* ---------- 分层（深度机制） ---------- */
+.layer-stack{display:grid;gap:0;margin-top:16px}
+.layer{display:grid;grid-template-columns:176px 1fr;border:1px solid var(--line);border-top:0;background:var(--paper)}
+.layer:first-child{border-top:1px solid var(--line)}
+.layer-label{padding:13px 14px;border-right:1px solid var(--line);background:var(--bg)}
+.layer-label b{display:block;font:700 12px ui-monospace,Menlo,monospace;letter-spacing:.09em}
+.layer-label i{display:block;font-style:normal;font-size:11.5px;color:var(--muted-strong);margin-top:5px}
+.layer-panel{padding:13px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;min-width:0}
+.layer.l1 .layer-panel{background:var(--blue-tint)}
+.layer.l2 .layer-panel{background:var(--purple-tint)}
+.layer.l3 .layer-panel{background:var(--green-tint)}
+.layer.l4 .layer-panel{background:var(--orange-tint)}
+.layer.l5 .layer-panel{background:var(--red-tint)}
+.node-card{border:1px solid var(--line);border-left:4px solid var(--blue);background:var(--paper);padding:11px 12px;min-width:0}
+.node-card.p{border-left-color:var(--purple)}.node-card.g{border-left-color:var(--green)}
+.node-card.o{border-left-color:var(--orange)}.node-card.r{border-left-color:var(--red)}
+.node-card b{display:block;font-size:14.6px;line-height:1.35}
+.node-card p{margin:6px 0 0;font-size:12.5px;color:var(--muted);overflow-wrap:anywhere}
+.node-card .meta{display:flex;flex-wrap:wrap;gap:4px;margin-top:7px}
+.node-card .meta span{font:600 10px ui-monospace,Menlo,monospace;padding:2px 7px;border-radius:999px;border:1px solid var(--line);color:var(--muted-strong);background:var(--bg)}
+.node-card .meta span.hl{border-color:transparent;background:var(--blue-soft);color:var(--blue)}
+.node-card .meta span.hp{background:var(--purple-soft);color:var(--purple)}
+.node-card .meta span.hg{background:var(--green-soft);color:var(--green)}
+.node-card .meta span.ho{background:var(--orange-soft);color:var(--orange)}
+.node-card .meta span.hr{background:var(--red-soft);color:var(--red)}
+.layno{display:inline-block;font:900 10px ui-monospace,Menlo,monospace;color:var(--muted);letter-spacing:.12em;margin-bottom:4px}
+
+.flow-strip{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;padding:11px 16px;border:1px solid var(--line);border-top:0;background:var(--paper);font:11.8px ui-monospace,Menlo,monospace;color:var(--muted-strong)}
+.flow-strip span{border:1px solid var(--line);background:var(--bg);padding:3px 9px;border-radius:999px}
+.flow-strip b{color:var(--ink)}
+
+/* ---------- 通用区块 ---------- */
+.sec{margin-top:22px}
+.sec-head{display:flex;align-items:baseline;gap:10px;margin-bottom:10px}
+.sec-head .no{font:900 11px ui-monospace,Menlo,monospace;color:var(--purple)}
+.sec-head h2{margin:0;font-size:24px;line-height:1.2;letter-spacing:-.01em}
+.sec-head em{margin-left:auto;font:700 10px ui-monospace,Menlo,monospace;letter-spacing:.12em;color:var(--muted);font-style:normal}
+.matrix-wrap{border:1px solid var(--line);overflow-x:auto;background:var(--paper)}
+table{width:100%;min-width:720px;border-collapse:collapse;font-size:12.3px}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--bg);color:var(--purple);font:800 10.5px ui-monospace,Menlo,monospace;letter-spacing:.08em}
+td{color:var(--muted-strong)}
+td b{color:var(--ink)}
+tr:last-child td{border-bottom:0}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin-top:10px}
+.box{border:1px solid var(--line);background:var(--paper);padding:12px 13px}
+.box h3{margin:0 0 6px;font-size:15px}
+.box h3 .tag{font:700 10px ui-monospace,Menlo,monospace;letter-spacing:.1em;background:var(--green-soft);color:var(--green);padding:2px 7px;border-radius:999px;margin-left:7px}
+.box p,.box li{color:var(--muted);font-size:12.6px;margin:0}
+.box ul,.box ol{margin:5px 0 0;padding-left:19px}
+.box .warn{color:var(--red);font-weight:700}
+.code{background:var(--code);color:var(--code-ink);padding:12px 14px;overflow-x:auto;white-space:pre;line-height:1.6;font:11.8px ui-monospace,Menlo,monospace;margin:9px 0 0;border-radius:2px}
+.code .cm{color:var(--green-soft)}
+.code .kw{color:var(--blue-soft)}
+.risk{border:1px solid var(--line);border-left:4px solid var(--red);background:var(--red-tint);padding:13px 15px}
+.risk h3{margin:0 0 7px;font-size:16px;color:var(--red)}
+.risk p,.risk li{color:var(--muted-strong);font-size:12.9px;margin:0 0 7px}
+.risk ul{margin:0;padding-left:19px}
+.risk li{margin-bottom:5px}
+.risk li b{color:var(--ink)}
+.signal{border-left:4px solid var(--green);background:var(--green-tint);padding:12px 14px;color:var(--muted-strong);font-size:13px}
+.signal b{color:var(--green)}
+.srcs{border:1px solid var(--line);background:var(--paper);padding:13px 15px}
+.srcs h3{margin:0 0 8px;font-size:15px}
+.srcs ol{margin:0;padding-left:20px}
+.srcs li{font-size:12.4px;color:var(--muted-strong);margin-bottom:4px}
+.srcs li b{color:var(--ink)}
+.srcs .plane{display:inline-block;font:700 9.5px ui-monospace,Menlo,monospace;letter-spacing:.1em;border:1px solid var(--line);border-radius:999px;padding:1px 7px;margin-right:7px;background:var(--bg);color:var(--muted)}
+footer{margin-top:22px;border-top:1px solid var(--line);padding-top:10px;display:flex;flex-wrap:wrap;gap:8px 18px;justify-content:space-between;color:var(--muted);font:11px ui-monospace,Menlo,monospace}
+@media(max-width:900px){
+  .layer{grid-template-columns:1fr}
+  .layer-label{border-right:0;border-bottom:1px solid var(--line)}
+  .layer-panel{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .readmap{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:620px){
+  .page{padding:12px 12px 60px}
+  .arch-header{padding:15px 14px}
+  .layer-panel{grid-template-columns:1fr}
+  .readmap,.grid2{grid-template-columns:1fr}
+  .sec-head h2{font-size:20px}
+  .sec-head em{display:none}
+}
+</style>
+</head>
+<body>
+<main class="page">
+
+<header class="arch-header hero" id="hero">
+  <div class="kicker">MIRA · 官方文档核过的分工链路 · X 长帖归因</div>
+  <h1>一个真实任务怎么被拆给 Mira Bot、助手和会话，以及你最后怎么验收</h1>
+  <p class="summary">这卡不追 Mira 的功能清单，只跟一条链路走：一次真实任务进来，谁负责拆、谁负责干、在哪落地、卡在哪一步等人。分工定义来自 Mira 官方文档；具体场景与数字来自 X 作者 Chasen 的长帖，属作者自述，本卡未独立复核。</p>
+  <div class="verdict"><b>一句话结论：</b>Mira Bot 只调度不干活，助手是名字 + 职责的智能体，会话才是真正动手的地方——所以「解放双手」成立的唯一前提，是人仍然保留对 diff、提问和花费的验收权。</div>
+  <div class="legend">
+    <span><i class="dot blue"></i>官方文档可核</span>
+    <span><i class="dot purple"></i>作者自述（未复核）</span>
+    <span><i class="dot green"></i>官方给出的复核动作</span>
+    <span><i class="dot orange"></i>不确定 / 有边界</span>
+  </div>
+</header>
+
+<section class="readmap" id="quickread">
+  <article>
+    <div class="k">一句话结论</div>
+    <h3>分工三层，人还在验收位</h3>
+    <p>Mira Bot 拆任务，助手领职责，会话执行；产出落在事项、会话和工作区，等你回答的东西会置顶。</p>
+    <span class="cite">官方文档 · /docs/bots</span>
+  </article>
+  <article>
+    <div class="k">核心要点</div>
+    <h3>聊天不等于派活</h3>
+    <p>和助手聊天只是聊天；它接下活才会开会话、记事项。这一点决定了「派活」与「闲聊」在系统里是两种不同动作。</p>
+    <span class="cite">官方文档 · /docs/bots</span>
+  </article>
+  <article>
+    <div class="k">核心要点</div>
+    <h3>并行靠 worktree，合并靠人</h3>
+    <p>官方建议每个并行会话配独立 worktree，避免互相踩脚；随后由人审 diff 决定怎么合并。官方最佳实践还给了「集中 20 分钟审 diff」的节奏。</p>
+    <span class="cite">官方文档 · /docs/best-practices</span>
+  </article>
+  <article>
+    <div class="k">核心要点</div>
+    <h3>代价要自己看得见</h3>
+    <p>每次模型调用都进本地用量账目，能按智能体、模型、账号、工作区、会话五个维度拆开，也能导出 CSV 复核。</p>
+    <span class="cite">官方文档 · /docs/usage</span>
+  </article>
+</section>
+
+<section class="split" id="routing">
+  <h2>阅读分流</h2>
+  <p>上面四格是结论层：读完你已经知道 Mira 的分工结构、并行靠什么、验收看哪里、钱花在哪。要继续的是下面这几件具体事——每一步派活方式到底触发什么、任务从进来到落地经过哪几层、装好之后按什么顺序动手、以及哪些地方官方与作者说法不一致、哪些结论我不能替你担保。不想读细节可以在这里停下。</p>
+</section>
+
+<section class="sec" id="mechanism">
+  <div class="sec-head"><span class="no">01</span><h2>深度机制：一次任务经过哪几层</h2><em>MECHANISM</em></div>
+  <p style="margin:0 0 4px;color:var(--muted-strong);font-size:13.4px">下面五层是官方文档描述的职责边界。层与层之间是移交，不是复制：上一层决定交给谁，下一层决定怎么干，最下层产出可验收的东西。</p>
+  <div class="layer-stack">
+    <div class="layer l1">
+      <div class="layer-label"><b>任务入口</b><i>你说一句人话<br>不写长 Prompt</i></div>
+      <div class="layer-panel">
+        <div class="node-card">
+          <b>交给 Mira Bot</b>
+          <p>在它的聊天里说需求，或在频道里 @ 它。它会拆解请求，把每一部分交给合适的助手，各部分并行、各跑在自己的会话里。</p>
+          <div class="meta"><span class="hl">官方</span><span>/docs/bots</span></div>
+        </div>
+        <div class="node-card">
+          <b>直接派给某个助手</b>
+          <p>私信某个助手，或在频道里 @ 它，它自己接下这摊活。适合你已经知道该谁做的情况。</p>
+          <div class="meta"><span class="hl">官方</span><span>/docs/bots</span></div>
+        </div>
+        <div class="node-card">
+          <b>挂到事项上派活</b>
+          <p>打开一件事项，选「Hand to Mira Bot」，或在「Do it myself」里选助手或自己开会话。活与事项绑定，结果回到这条事项。</p>
+          <div class="meta"><span class="hl">官方</span><span>/docs/bots</span></div>
+        </div>
+      </div>
+    </div>
+    <div class="layer l2">
+      <div class="layer-label"><b>Mira Bot</b><i>空间协调者<br>只调度不干活</i></div>
+      <div class="layer-panel">
+        <div class="node-card p">
+          <b>它知道每个助手的职责</b>
+          <p>官方定义：空间的协调者，一直都在；它自己不干活，知道每个助手的职责和各自在忙什么，把请求交给合适的人，你可以随时问它进展。</p>
+          <div class="meta"><span class="hp">官方</span><span>/docs/bots</span></div>
+        </div>
+        <div class="node-card p">
+          <b>派活时它会报一声</b>
+          <p>聊天里它会说交给了谁，下面每个在做的助手一行状态：正在做什么、等你回答、已完成、没做完。</p>
+          <div class="meta"><span class="hp">官方</span><span>/docs/bots</span></div>
+        </div>
+        <div class="node-card p">
+          <b>作者看到的版本</b>
+          <p>Chasen 在 X 长帖里把它形容成「只调度，不干活」的岗位，写他按对话把工作流拆成一群各自背上下文的助手。原帖是他的自述。</p>
+          <div class="meta"><span class="hp">作者自述</span><span>未复核</span></div>
+        </div>
+      </div>
+    </div>
+    <div class="layer l3">
+      <div class="layer-label"><b>助手</b><i>名字 + 职责<br>底层是某个智能体</i></div>
+      <div class="layer-panel">
+        <div class="node-card g">
+          <b>职责一句话就够</b>
+          <p>官方例子：「只改 web/ 下的页面，改完跑一遍 lint。」Mira Bot 按它分配工作，每次开工都带上这段描述。官方提醒写短，越长越复杂越容易跑偏。</p>
+          <div class="meta"><span class="hg">官方</span><span>/docs/bots</span></div>
+        </div>
+        <div class="node-card g">
+          <b>它背后是真实智能体与模型</b>
+          <p>每个助手背后是一个 Claude Code、Codex、Pi 之类的智能体加一个模型，能做的事和会话里你自己开智能体一样；模型、推理强度、额度来源、能否调用其他助手、Skills 与 MCP 都能单独配。</p>
+          <div class="meta"><span class="hg">官方</span><span>/docs/bots</span></div>
+        </div>
+        <div class="node-card g">
+          <b>作者的编制示例</b>
+          <p>Chasen 自述拆了 6 个助手：总助、专管开源项目的、内容运营的、写代码/验证测试/产品研发三条线、以及处理本地文件笔记的。这是他个人的配置，不是官方模板。</p>
+          <div class="meta"><span class="hg">作者自述</span><span>未复核</span></div>
+        </div>
+      </div>
+    </div>
+    <div class="layer l4">
+      <div class="layer-label"><b>会话</b><i>真正动手的现场<br>可并行、有隔离</i></div>
+      <div class="layer-panel">
+        <div class="node-card o">
+          <b>每件活一个会话</b>
+          <p>助手接下的活都以自己的会话在工作区里运行，可随时打开；会话有独立进程、对话记录和队列，同时运行，与是否在屏幕上无关。</p>
+          <div class="meta"><span class="ho">官方</span><span>/docs/sessions</span></div>
+        </div>
+        <div class="node-card o">
+          <b>并行不互相踩脚</b>
+          <p>官方做法是每个并行会话配独立 Git worktree，各自一条分支；需要加话时排队或引导正在跑的那一轮，不重开。</p>
+          <div class="meta"><span class="ho">官方</span><span>/docs/best-practices</span></div>
+        </div>
+        <div class="node-card o">
+          <b>老会话可以接回来</b>
+          <p>Claude Code 或 Codex 里跑过的会话能导入：右键「工作区」标题选导入，或用「导入」行勾目录，每个文件夹成为一个工作区，会话在原处继续，不复制不改写。</p>
+          <div class="meta"><span class="ho">官方</span><span>/docs/sessions</span></div>
+        </div>
+      </div>
+    </div>
+    <div class="layer l5">
+      <div class="layer-label"><b>产出与复核</b><i>落到哪、卡在哪<br>由人验收</i></div>
+      <div class="layer-panel">
+        <div class="node-card r">
+          <b>产出落在四个地方</b>
+          <p>事项（与任务绑定的工单记录）、助手事项（状态流）、工作区里的真实文件与 Git 改动、本地用量账目。Mira Bot 开场也直接告诉你做完了去哪看。</p>
+          <div class="meta"><span class="hr">官方</span><span>/docs/bots</span></div>
+        </div>
+        <div class="node-card r">
+          <b>等你回答的活会置顶</b>
+          <p>助手提问时，聊天里写「等你回答」，助手事项里标「在问你」并排到最前；只有派活的那个人能回答，团队空间里其他人只看到「只有某某能回答」。</p>
+          <div class="meta"><span class="hr">官方</span><span>/docs/bots</span></div>
+        </div>
+        <div class="node-card r">
+          <b>作者的验收动作</b>
+          <p>Chasen 描述自己的做法是：在话题里跟进度，跑完验收成果、看 diff 提 PR；他称这让他不再需要本地开七八个 worktree、审 PR 开一堆窗口。属作者自述。</p>
+          <div class="meta"><span class="hr">作者自述</span><span>未复核</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="flow-strip">
+    <span><b>任务</b> 一句话或一条事项</span>
+    <span><b>Mira Bot</b> 拆解并指派</span>
+    <span><b>助手</b> 按职责领活</span>
+    <span><b>会话</b> 在 worktree 里执行</span>
+    <span><b>事项 / 文件 / diff</b> 落地</span>
+    <span><b>人</b> 回答提问、审 diff、核花费</span>
+  </div>
+</section>
+
+<section class="sec" id="handoff">
+  <div class="sec-head"><span class="no">02</span><h2>派活方式决定后续动作，先对号入座</h2><em>HANDOFF</em></div>
+  <div class="matrix-wrap">
+    <table>
+      <tr><th>你做的事</th><th>系统接下来发生什么</th><th>产出落在哪</th><th>你要做的事</th></tr>
+      <tr><td><b>在 Mira Bot 聊天里说需求</b></td><td>它拆解请求，每部分交给合适助手，并行执行，各在自己的会话</td><td>聊天里能看到交给谁；助手事项与事项里各有一条</td><td>盯助手事项里「等你回答」的那几条</td></tr>
+      <tr><td><b>私信或 @ 某个助手</b></td><td>该助手自己接下这摊活</td><td>它的会话 + 事项</td><td>需要更细时打开它的会话直接说</td></tr>
+      <tr><td><b>打开事项并派活</b></td><td>选 Hand to Mira Bot，或自己选助手/开会话；活与事项绑定</td><td>结果回到那条事项</td><td>在事项里验收，看 diff 决定是否提 PR</td></tr>
+      <tr><td><b>说「每天早上 9 点……」</b></td><td>建立自动化，按时开会话执行</td><td>落进事项与文件</td><td>把它当成日报通道，不要当成可靠交付</td></tr>
+      <tr><td><b>自己去开会话</b></td><td>你自己驱动一个智能体，完全不经过 Mira Bot</td><td>会话、工作区改动</td><td>照旧自己审 diff</td></tr>
+    </table>
+  </div>
+  <div class="signal"><b>一个容易踩的坑：</b>和助手聊天是聊天，它回答、查资料、自己判断要不要干活；一旦它接下活，才会开出会话并记成事项。指望「多聊两句它就自动开干」是误读——官方的三条上手指令之所以写得像短句，正是因为派活本身就是短句。</div>
+</section>
+
+<section class="sec" id="review">
+  <div class="sec-head"><span class="no">03</span><h2>人工复核：四个官方卡点</h2><em>REVIEW</em></div>
+  <div class="grid2">
+    <article class="box">
+      <h3>卡点一 · 提问<span class="tag">等你回答</span></h3>
+      <p>助手问的问题会出现在聊天和助手事项里，并置顶。只有派活者能回答，别人只能看见「只有某某能回答」。官方还提供让 Mira Bot 主动发提醒的开关（每日简报、重复劳动、危险命令、停下的任务）。</p>
+    </article>
+    <article class="box">
+      <h3>卡点二 · diff<span class="tag">worktree 隔离</span></h3>
+      <p>并行会话各自在独立 worktree 上干活，避免互相覆盖；合并仍由人决定。官方最佳实践给的动作是：跑绿单测之后，集中一段时间审 diff 与交付物再合并。</p>
+    </article>
+    <article class="box">
+      <h3>卡点三 · 底层会话<span class="tag">逐轮核对</span></h3>
+      <p>需要比聊天更细的控制时，打开助手底下那个真实会话：能看到每一步、跟智能体直接说话、换模型与推理强度。会话状态分为运行中、等你回答、排队、卡住、结束或失败五种，卡住时会给出原因。</p>
+    </article>
+    <article class="box">
+      <h3>卡点四 · 花费<span class="tag">本地账目</span></h3>
+      <p>每次模型调用记进本地账目，含 token、缓存命中与估算成本；可按智能体、模型、账号、工作区、会话拆开看，可导出 CSV。缓存命中低通常意味着成本异常，值得先查这一项。</p>
+    </article>
+  </div>
+  <div class="code"><span class="cm"># 命令行读同一本账（官方文档给出的命令）</span>
+<span class="kw">mirasim</span> ui-cli --port 4970 traffic stats --days 30 --group-by model
+<span class="kw">mirasim</span> ui-cli --port 4970 traffic calls --hours 24 --limit 50
+<span class="kw">mirasim</span> ui-cli --port 4970 traffic meta      <span class="cm"># 账本在磁盘上的体积</span></div>
+</section>
+
+<section class="sec" id="start">
+  <div class="sec-head"><span class="no">04</span><h2>具体上手路径：装好到第一次验收</h2><em>GETTING STARTED</em></div>
+  <div class="grid2">
+    <article class="box">
+      <h3>第一步 · 装与登录</h3>
+      <ul>
+        <li>平台要求（官方）：macOS 13 Ventura 及以上（Apple Silicon 与 Intel 分包）、Windows 10 1809 及以上、Linux 提供 AppImage 与 .deb（适用 Ubuntu 22.04 同代）。</li>
+        <li>登录没有跳过：可用 Apple、GitHub、Google、X 或 passkey，或邮箱收验证码。Windows 首次若被 SmartScreen 拦，确认继续即可。</li>
+        <li>也可以交给本机已有的智能体代装，官方给的一行是 <code>Install Mira on this machine. Follow https://mira.pro/install.md</code>；无桌面的服务器用 <code>curl -fsSL https://mira.pro/install.sh | sh</code>（Windows 用 <code>irm https://mira.pro/install.ps1 | iex</code>），会装命令行版并注册常驻服务。</li>
+      </ul>
+    </article>
+    <article class="box">
+      <h3>第二步 · 三步向导</h3>
+      <ul>
+        <li>装智能体：官方 quickstart 当前版本把 Claude Code、Codex 等列在前面，点安装即后台依次装好，装好一个即可继续。</li>
+        <li>选额度：用自有 Claude/ChatGPT 订阅、API key（不消耗 Mira 额度），或用 Mira 额度；已用 CC Switch 配好的可以一键导入。</li>
+        <li>选入口：勾选常做的活，选「从消息开始」（把活交给 Mira Bot）或「从会话开始」（自己指挥）。</li>
+        <li>官方 quickstart 有一句关键限定：<span class="warn">Mira Bot 只通过 Claude Code 和 Codex 工作</span>——所以至少要装上这两个之一。</li>
+      </ul>
+    </article>
+    <article class="box">
+      <h3>第三步 · 建第一个助手</h3>
+      <ul>
+        <li>在「成员」页新建助手，或去助手市场挑现成的团（官方分为「助手团」与「单个助手」）。</li>
+        <li>只写一句话职责，命名、头像、模型与推理强度、额度来源、能否调用其他助手、Skills 与 MCP 逐项配。</li>
+        <li>作者自述：他称助手市场有 8 个团加 19 个单个助手，并点名「一人公司」团含 4 个助手。官方文档确认有团与单个助手两类，但没给数量——数量属作者自述。</li>
+      </ul>
+    </article>
+    <article class="box">
+      <h3>第四步 · 派活并验收</h3>
+      <ul>
+        <li>用官方开场那三句之一改两个字就能发，第三句要贴上报错。</li>
+        <li>第一件活挑小的：让助手先写一份说明文档，或让它查清一个报错原因并跑一遍测试。</li>
+        <li>验收三件事：事项里结果是否对得上、worktree 里的 diff 你是否逐行看过、用量账目里这次花了多少。</li>
+      </ul>
+    </article>
+  </div>
+  <div class="code"><span class="cm"># 官方给出的三条第一句话</span>
+看看这个工作区里有什么，写一份说明文档给我
+每天早上 9 点，把昨天这个工作区的改动汇总成几句话发给我
+帮我找到这个报错的原因，修好后跑一遍测试：&lt;贴上报错&gt;</div>
+</section>
+
+<section class="sec" id="boundary">
+  <div class="sec-head"><span class="no">05</span><h2>边界与行动</h2><em>BOUNDARY</em></div>
+  <div class="risk">
+    <h3>这些地方不能替你担保</h3>
+    <ul>
+      <li><b>地区限制：</b>官方中文文档写明协作空间暂不对中国大陆、香港、澳门开放，本机工作台不受此限。Chasen 的坐标在香港，他的「手机遥控家里电脑」这一段在别的地区不一定成立。</li>
+      <li><b>数据去向：</b>官方写明你的代码会发给你使用的模型供应商，走 Mira 平台额度的轮次会经过 Mira；用量记录默认开启，每次调用在本机记模型、路由、状态、延迟与 token 数，但不写消息内容，可用 <code>MIRASIM_RECORD=0</code> 或 <code>~/.mirasim/capture.off</code> 关掉。</li>
+      <li><b>价格随时变：</b>Mira 额度按官方 API 价折算，1 额度 = $1，价格页当前标注 GPT-6.2 系列限时 10×、Claude Opus 5.5 与 Sonnet 5.5 为 2×，促销条款随期变动。作者账单里的折扣与总价是他发帖当时的估算，不是产品承诺。</li>
+      <li><b>作者数字未复核：</b>同步 52 个 Issue、单日 163M Token、累计 1.83 亿 Token、原价 63 美元打到 17.69 美元、单机默认 40 个并发会话、每个助手挂 13 到 72 个技能——这些全部是作者自述，本卡未独立复核。</li>
+      <li><b>仓库与桌面应用关系未明：</b>GitHub 上的 runmira/mira 是另一个开源仓库，命令名是 <code>mira</code>、配置在 <code>~/.mira/</code>，而桌面应用文档里的命令是 <code>mirasim</code>、目录是 <code>~/.mirasim/</code>。两者是否同源、是否互相包含，官方文档没有说明，本卡不作断言。</li>
+      <li><b>本卡没有实测：</b>所有界面描述来自官方文档与作者截图，没有在本地安装运行过 Mira；桌面端在无桌面服务器、SSH 空间等场景的行为以官方当前文档为准。</li>
+    </ul>
+  </div>
+  <div class="grid2">
+    <article class="box">
+      <h3>如果只做一件事</h3>
+      <p>装一个助手，只写一句话职责，派一件有明确验收标准的小活（例如查清一个报错原因并跑一遍测试），然后逐行看 diff、再查一次用量账目。这条链路跑通，才谈得上把它当团队用。</p>
+    </article>
+    <article class="box">
+      <h3>如果要把人撤出循环</h3>
+      <p>先确认四件事都有答案：谁回答助手的问题、谁审 diff、谁看花费、失败时谁决定重跑或回滚。四问里只要有一问没人认领，多助手并行只会把「盯 Session」换成「盯面板」。</p>
+    </article>
+  </div>
+</section>
+
+<section class="sec" id="sources">
+  <div class="sec-head"><span class="no">06</span><h2>来源</h2><em>SOURCES</em></div>
+  <div class="srcs">
+    <ol>
+      <li><span class="plane">X 长帖</span><b>Chasen《Mira 从 0 到 1 超全保姆级教程，从此刻开始让你真正解放双手》</b>，2026-12-07，<a href="https://x.com/chasen_liao/status/2129877613208625621">@chasen_liao 的 X 长帖原文</a>（长文原文见 X Articles，完整状态 ID 与链接见随卡事实包 facts.md）。作者自述，未独立复核。</li>
+      <li><span class="plane">官方</span><b>Mira Bot 与助手</b>：分工定义、派活四种方式、助手设置字段、事项与助手事项状态、等你回答机制、官方三条第一句话 — <a href="https://mira.pro/docs/bots">mira.pro/docs/bots</a></li>
+      <li><span class="plane">官方</span><b>并行会话</b>：会话状态机、并发上限、导入 Claude Code / Codex 会话、worktree 删除规则 — <a href="https://mira.pro/docs/sessions">mira.pro/docs/sessions</a></li>
+      <li><span class="plane">官方</span><b>最佳实践</b>：多智能体并行、worktree 隔离、审 diff 节奏、手机续接、成本账目 — <a href="https://mira.pro/docs/best-practices">mira.pro/docs/best-practices</a></li>
+      <li><span class="plane">官方</span><b>用量与成本</b>：三种付模型费方式、额度与倍率、账目维度、CSV 导出、traffic 命令 — <a href="https://mira.pro/docs/usage">mira.pro/docs/usage</a></li>
+      <li><span class="plane">官方</span><b>数据与隐私</b>：数据落盘位置、用量记录默认开启与关闭方式、代码送往模型供应商、消息账本保留 90 天 — <a href="https://mira.pro/docs/privacy">mira.pro/docs/privacy</a></li>
+      <li><span class="plane">官方</span><b>本机设为协作空间</b>：免费、只开一条端到端加密中继通道、邀请成员、命令行常驻服务器 — <a href="https://mira.pro/docs/attach">mira.pro/docs/attach</a></li>
+      <li><span class="plane">官方</span><b>安装与登录 / 三步向导 / Mira Bot 只调度 Claude Code 与 Codex</b> — <a href="https://mira.pro/docs/quickstart">mira.pro/docs/quickstart</a></li>
+      <li><span class="plane">官方</span><b>CLI、TUI 与 ui-cli</b>：<code>mirasim</code> 命令、脚本化控制面、设置树 — <a href="https://mira.pro/docs/cli">mira.pro/docs/cli</a></li>
+      <li><span class="plane">官方</span><b>Skills、MCP 与工具</b>：内置 7 个技能、Computer Use、社媒数据 35 个平台 — <a href="https://mira.pro/docs/skills-tools">mira.pro/docs/skills-tools</a></li>
+      <li><span class="plane">官方</span><b>价格与地区限制</b>：Free $0 / Personal Plus / Space Plus / Enterprise、额度倍率、协作空间地区限制 — <a href="https://mira.pro/pricing">mira.pro/pricing</a>、<a href="https://mira.pro/llms-full.zh.txt">mira.pro/llms-full.zh.txt</a></li>
+      <li><span class="plane">开源</span><b>runmira/mira</b>（Apache-2.0）——与桌面应用的命令名与配置路径不同，关系未由官方文档说明 — <a href="https://github.com/runmira/mira">github.com/runmira/mira</a></li>
+    </ol>
+  </div>
+</section>
+
+<footer>
+  <div>候选稿 · .docs/20261207-mira/chasen-mira/ · 未发布</div>
+  <div>官方文档核验于 2026-12-08 · 价格与促销以官网当期为准</div>
+</footer>
+
+</main>
+</body>
+</html>
