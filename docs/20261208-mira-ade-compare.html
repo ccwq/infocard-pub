@@ -1,0 +1,871 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="graph-paper">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>从单人 ADE 到协作工作台：Mira、Orca、T3 Code 三家横评</title>
+  <meta name="description" content="三家都能并行跑 Claude Code、Codex 这类 CLI 智能体。差别集中在 Claude Code 凭证走哪条路、同时能开多少会话、对话记录落在硬盘哪里。Mira 的官方文档、Orca 与 T3 Code 的源码逐条对照，并标出原文里没能站住的说法。">
+  <style>
+    :root{
+      --bg:#f7f6f2;
+      --paper:#fffdf8;
+      --ink:#111111;
+      --muted:#6c6a63;
+      --line:#ddd7cb;
+      --accent:#3f6cff;
+      --accent-soft:rgba(63,108,255,.10);
+      --accent-2:#0f172a;
+      --shadow:0 10px 28px rgba(17,17,17,.05);
+      --ok:#1f6f4a;
+      --ok-soft:rgba(31,111,74,.08);
+      --warn:#8a5a00;
+      --warn-soft:rgba(138,90,0,.08);
+      --danger:#9b2c2c;
+      --danger-soft:rgba(155,44,44,.07);
+      --code-bg:rgba(17,17,17,.045);
+      --grid:rgba(17,17,17,.04);
+      --sheet:rgba(255,253,248,.86);
+      --wash:rgba(255,255,255,.62);
+      --mono:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,"Liberation Mono","Courier New",monospace;
+    }
+    *{box-sizing:border-box}
+    html,body{margin:0;background:var(--bg);color:var(--ink);overflow-x:hidden;
+      font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"PingFang SC","Hiragino Sans GB","Noto Sans CJK SC","Microsoft YaHei",sans-serif}
+    body{min-height:100vh;background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);background-size:36px 36px,36px 36px}
+    a{color:inherit}
+    code,.mono{font-family:var(--mono)}
+    code{overflow-wrap:anywhere;word-break:break-word}
+    p{margin:0}
+    .frame{max-width:1320px;margin:0 auto;border:1px solid var(--line);background:linear-gradient(180deg,var(--wash),rgba(255,255,255,.34));box-shadow:0 24px 60px rgba(17,17,17,.06)}
+    .nav{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;padding:16px 28px;border-bottom:1px solid var(--line);background:var(--sheet)}
+    .wordmark{font-weight:800;font-size:1.05rem;letter-spacing:-.03em;text-decoration:none}
+    .nav-links{display:flex;align-items:center;gap:16px;flex-wrap:wrap;justify-content:flex-end;font-size:.86rem;color:var(--muted)}
+    .nav-links a{text-decoration:none}
+    .nav-links a:hover{color:var(--ink);text-decoration:underline;text-underline-offset:4px}
+    .chip{display:inline-block;border:1px solid var(--line);padding:5px 9px;font-family:var(--mono);font-size:.76rem;background:var(--wash);color:var(--muted)}
+
+    .hero{display:grid;grid-template-columns:1.06fr .94fr;border-bottom:1px solid var(--line)}
+    .hero-left{padding:48px 40px 40px;min-width:0}
+    .hero-right{border-inline-start:1px solid var(--line);padding:26px;display:flex;align-items:flex-start;justify-content:center;min-width:0}
+    .eyebrow{display:inline-flex;align-items:center;gap:.55rem;font-size:.74rem;letter-spacing:.18em;text-transform:uppercase;color:var(--muted);margin-bottom:16px}
+    .eyebrow:before{content:"";width:38px;height:1px;background:var(--line)}
+    h1{font-size:clamp(2.05rem,4.3vw,3.3rem);line-height:1.08;font-weight:800;letter-spacing:-.04em;margin:0 0 18px;max-width:19ch}
+    .lede{font-size:clamp(.98rem,1.25vw,1.1rem);line-height:1.7;color:var(--muted);max-width:52ch;margin:0 0 24px}
+    .h-label{display:flex;align-items:center;gap:.5rem;font-size:.72rem;letter-spacing:.18em;text-transform:uppercase;color:var(--muted);margin:0 0 10px}
+    .h-label:before{content:"";width:16px;height:1px;background:var(--line)}
+    .points{list-style:none;margin:0 0 26px;padding:0;border-top:1px solid var(--line)}
+    .points li{display:grid;grid-template-columns:auto 1fr;gap:12px;align-items:start;padding:12px 0;border-bottom:1px solid var(--line);font-size:.94rem;line-height:1.6}
+    .points b{font-family:var(--mono);font-size:.82rem;color:var(--accent-2);white-space:nowrap;padding-top:2px}
+    .decide{border:1px solid var(--line);background:var(--paper);padding:16px 18px;margin-bottom:22px}
+    .decide-row{display:grid;grid-template-columns:1fr auto;gap:14px;align-items:baseline;padding:9px 0;border-top:1px dashed var(--line);font-size:.9rem;line-height:1.55}
+    .decide-row:first-of-type{border-top:none;padding-top:0}
+    .decide-row span{color:var(--muted)}
+    .decide-row em{font-style:normal;font-family:var(--mono);font-size:.82rem;border:1px solid var(--line);padding:3px 8px;background:var(--wash);white-space:nowrap}
+    .legend{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+    .tier{display:inline-block;font-family:var(--mono);font-size:.72rem;letter-spacing:.02em;border:1px solid var(--line);padding:3px 7px;background:var(--wash);color:var(--muted);white-space:nowrap}
+    .tier.official{border-color:var(--ok);color:var(--ok);background:var(--ok-soft)}
+    .tier.shot{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
+    .tier.self{border-color:var(--warn);color:var(--warn);background:var(--warn-soft)}
+    .tier.unv{border-color:var(--danger);color:var(--danger);background:var(--danger-soft)}
+
+    .graph-shell{width:100%;max-width:600px;border:1px solid var(--line);background:linear-gradient(180deg,rgba(255,255,255,.92),rgba(255,255,255,.7));box-shadow:var(--shadow);padding:20px}
+    .graph-title{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px;font-size:.76rem;letter-spacing:.16em;text-transform:uppercase;color:var(--muted)}
+    .graph-title strong{color:var(--ink)}
+    .graph-note{margin-top:12px;padding-top:10px;border-top:1px solid var(--line);font-size:.8rem;line-height:1.6;color:var(--muted)}
+    svg{width:100%;height:auto;display:block}
+    .edges line{stroke:var(--line);stroke-width:1.2}
+    .edges line.bus{stroke:var(--accent);stroke-width:1.4}
+    .node circle{fill:var(--paper);stroke:var(--ink);stroke-width:1.6}
+    .node rect{fill:var(--paper);stroke:var(--ink);stroke-width:1.4}
+    .node.hot circle{fill:var(--accent-soft);stroke:var(--accent)}
+    .node.dim circle{fill:var(--bg);stroke:var(--muted)}
+    .node text{font-family:var(--mono);font-size:12px;fill:var(--ink);dominant-baseline:middle}
+    .node.sm text{font-size:9.5px}
+    .node.hot text{fill:var(--accent-2)}
+    .axis{font-family:var(--mono);font-size:10px;fill:var(--muted)}
+
+    .divider{padding:18px 40px;border-bottom:1px solid var(--line);background:var(--accent-soft);font-size:.92rem;line-height:1.65;color:var(--accent-2)}
+    .divider b{font-family:var(--mono);font-size:.8rem;letter-spacing:.06em}
+
+    .section{padding:34px 40px 36px;border-bottom:1px solid var(--line)}
+    .sec-head{display:grid;grid-template-columns:auto 1fr;gap:14px;align-items:baseline;margin-bottom:14px}
+    .sec-num{font-family:var(--mono);font-size:.82rem;color:var(--accent);letter-spacing:.08em}
+    .sec-title{font-size:clamp(1.35rem,2.4vw,1.9rem);line-height:1.15;letter-spacing:-.03em;margin:0;font-weight:800}
+    .sec-lead{color:var(--muted);font-size:.95rem;line-height:1.7;max-width:78ch;margin:0 0 20px}
+    .sub{font-size:.74rem;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);margin:26px 0 10px;font-family:var(--mono)}
+
+    .table-wrap{overflow-x:auto;border:1px solid var(--line);background:var(--paper)}
+    table.table{width:100%;border-collapse:collapse;font-size:.87rem;line-height:1.6;min-width:760px}
+    table.table th,table.table td{border-bottom:1px solid var(--line);border-inline-start:1px solid var(--line);padding:11px 13px;text-align:left;vertical-align:top}
+    table.table th:first-child,table.table td:first-child{border-inline-start:none}
+    table.table thead th{background:var(--code-bg);font-size:.78rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:700}
+    table.table tbody tr:last-child td{border-bottom:none}
+    table.table td.dim{font-weight:700;width:16%;background:var(--wash)}
+    table.table td.dim small{display:block;font-weight:400;color:var(--muted);font-size:.8rem;margin-top:3px}
+    .cell-note{display:block;margin-top:5px;color:var(--muted);font-size:.82rem}
+    .cell-code{font-family:var(--mono);font-size:.82rem;overflow-wrap:anywhere;word-break:break-word}
+
+    .flow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;border:1px solid var(--line);background:var(--paper)}
+    .step{padding:16px 16px 18px;border-inline-start:1px solid var(--line);min-width:0}
+    .step:first-child{border-inline-start:none}
+    .step b{display:block;font-family:var(--mono);font-size:.78rem;color:var(--accent);margin-bottom:7px;letter-spacing:.06em}
+    .step strong{display:block;font-size:.94rem;margin-bottom:6px}
+    .step p{color:var(--muted);font-size:.86rem;line-height:1.6}
+
+    .codebox{border:1px solid var(--line);background:var(--paper);padding:16px 18px;font-family:var(--mono);font-size:.82rem;line-height:1.75;overflow-x:auto;white-space:pre;color:var(--ink)}
+
+    .grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+    .grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+    .card{border:1px solid var(--line);background:var(--paper);padding:16px 18px 18px;min-width:0}
+    .card h3{margin:0 0 8px;font-size:1rem;letter-spacing:-.01em}
+    .card p{color:var(--muted);font-size:.88rem;line-height:1.65}
+    .card ul{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:8px}
+    .card li{border-top:1px solid var(--line);padding-top:8px;font-size:.88rem;line-height:1.6;color:var(--muted)}
+    .card li b{color:var(--ink)}
+    .note{border:1px solid var(--line);border-inline-start:3px solid var(--accent);background:var(--paper);padding:14px 16px;font-size:.88rem;line-height:1.65;color:var(--muted);margin-top:16px}
+    .note b{color:var(--ink)}
+    .note.warn{border-inline-start-color:var(--warn);background:var(--warn-soft)}
+    .note.danger{border-inline-start-color:var(--danger);background:var(--danger-soft)}
+
+    .claim{border:1px solid var(--line);background:var(--paper);padding:16px 18px 18px;margin-bottom:14px}
+    .claim-head{display:flex;flex-wrap:wrap;gap:10px;align-items:baseline;margin-bottom:12px;padding-bottom:10px;border-bottom:1px solid var(--line)}
+    .claim-head b{font-family:var(--mono);font-size:.8rem;color:var(--accent)}
+    .claim-head h3{margin:0;font-size:1rem;letter-spacing:-.01em}
+    .claim-row{display:grid;grid-template-columns:7.5em 1fr;gap:12px;align-items:start;padding:8px 0;font-size:.88rem;line-height:1.65}
+    .claim-row + .claim-row{border-top:1px dashed var(--line)}
+    .claim-row .k{font-family:var(--mono);font-size:.76rem;color:var(--muted);letter-spacing:.04em;padding-top:2px}
+    .claim-row .v{color:var(--muted)}
+    .claim-row .v b{color:var(--ink)}
+    .claim-row .v code{font-family:var(--mono);font-size:.82rem;overflow-wrap:anywhere;word-break:break-word}
+
+    .checklist{list-style:none;margin:0;padding:0;border:1px solid var(--line);background:var(--paper)}
+    .checklist li{display:grid;grid-template-columns:auto 1fr;gap:12px;align-items:start;padding:11px 14px;font-size:.88rem;line-height:1.62;color:var(--muted);border-top:1px solid var(--line)}
+    .checklist li:first-child{border-top:none}
+    .checklist li b{font-family:var(--mono);font-size:.76rem;color:var(--accent);padding-top:2px;white-space:nowrap}
+    .checklist code{font-family:var(--mono);font-size:.82rem;overflow-wrap:anywhere;word-break:break-word}
+
+    .sources{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 22px;list-style:none;margin:0;padding:0}
+    .sources li{font-size:.84rem;line-height:1.55;color:var(--muted);overflow-wrap:anywhere;word-break:break-word}
+    .sources a{color:var(--accent-2);text-decoration:none;border-bottom:1px solid var(--line)}
+    .sources a:hover{border-bottom-color:var(--accent)}
+    .footer{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;padding:18px 40px;color:var(--muted);font-size:.84rem}
+
+    @media (max-width:1100px){
+      .hero{grid-template-columns:1fr}
+      .hero-right{border-inline-start:none;border-top:1px solid var(--line)}
+      .flow{grid-template-columns:repeat(2,minmax(0,1fr))}
+      .step:nth-child(odd){border-inline-start:none}
+      .step:nth-child(n+3){border-top:1px solid var(--line)}
+      .grid3{grid-template-columns:1fr}
+    }
+    @media (max-width:720px){
+      .nav{padding:14px 18px}
+      .hero-left{padding:32px 18px 28px}
+      .hero-right{padding:18px 14px 20px}
+      .section{padding:26px 18px 28px}
+      .divider{padding:16px 18px}
+      .footer{padding:16px 18px}
+      h1{max-width:none}
+      .grid2,.sources{grid-template-columns:1fr}
+      .flow{grid-template-columns:1fr}
+      .step{border-inline-start:none;border-top:1px solid var(--line)}
+      .step:first-child{border-top:none}
+      .claim-row{grid-template-columns:1fr;gap:4px}
+      .decide-row{grid-template-columns:1fr;gap:6px}
+      .table-wrap{overflow-x:visible;border:none;background:transparent}
+      table.table{min-width:0;display:block}
+      table.table thead{display:none}
+      table.table tbody,table.table tr,table.table td{display:block;width:100%}
+      table.table tr{border:1px solid var(--line);background:var(--paper);margin-bottom:12px}
+      table.table td{border:none;border-top:1px solid var(--line);padding:10px 12px;width:auto}
+      table.table td:first-child{border-top:none;background:var(--code-bg)}
+      table.table td.dim{width:auto}
+      table.table td[data-label]::before{content:attr(data-label);display:block;font-family:var(--mono);font-size:11.5px;letter-spacing:.06em;color:var(--muted);margin-bottom:4px}
+      table.table td.dim::before{content:none}
+      .graph-shell{padding:14px;overflow-x:auto}
+      .graph-shell svg{width:620px;max-width:none}
+      .lede{font-size:1rem}
+      .points li{font-size:.92rem}
+    }
+  </style>
+</head>
+<body>
+  <div class="frame">
+
+    <header class="nav">
+      <a class="wordmark" href="#top">ADE 横评 · Mira / Orca / T3 Code</a>
+      <nav class="nav-links">
+        <a href="#sec-cred">凭证路径</a>
+        <a href="#sec-store">存储方案</a>
+        <a href="#sec-conc">并发与协作</a>
+        <a href="#sec-check">原文没站住的说法</a>
+        <span class="chip">核对日期 2026-12-08</span>
+      </nav>
+    </header>
+
+    <section class="hero" id="top">
+      <div class="hero-left">
+        <div class="eyebrow">横向对比 · 工具类 / 桌面 GUI 应用</div>
+        <h1>从单人 ADE 到协作工作台：Mira、Orca、T3 Code 三家横评</h1>
+        <p class="lede">三家都能并行跑 Claude Code、Codex 这类 CLI 智能体。差别集中在三处：Claude Code 的凭证和额度请求走哪条路、同时能开多少会话、对话与会话记录落在硬盘的什么位置。Mira 在这三处之上加了协作空间和「待你过目」队列；Orca 与 T3 Code 是 MIT 开源的单人 ADE。</p>
+
+        <div class="h-label">核心要点</div>
+        <ul class="points">
+          <li><b>凭证</b><span>Orca 与 T3 Code 都会自己读 OAuth 凭据、都会请求 <code>api/oauth/usage</code>、也都会 POST <code>reset_rate_limits</code>。差别是读取位置与触发条件，不是一家读一家不读。Mira 官方文档只写了 <code>claude auth login</code> 与「模型请求直连你自选的供应商」。</span></li>
+          <li><b>并发</b><span>Mira 的「同时运行的会话」是官方设置项，设了上限时超出的会话显示「等空位」，有会话结束就自动开始。官方文档只写了 Windows 默认按内存设上限，macOS 默认值官方未说明。</span></li>
+          <li><b>存储</b><span>Mira 官方确认状态在 <code>~/.mirasim</code>，工作区文件与会话以纯文件保存在自己硬盘。Orca 与 T3 Code 的存储层本次没有核实，原文给的具体库文件名不能当结论用。</span></li>
+          <li><b>协作</b><span>Mira 免费版本机协作空间最多 3 人；跨空间组网属于 Space Plus 付费档，免费版不含。Orca 与 T3 Code 的多人方式是共用一台服务器。</span></li>
+          <li><b>风险</b><span>原文给出的账号稳定性排序没有公开数据支撑，原文同一张配图自己写明「封号率没有公开数据」。</span></li>
+        </ul>
+
+        <div class="h-label">选型速查</div>
+        <div class="decide">
+          <div class="decide-row"><span>单人并行跑 CLI 智能体，想自己读源码、自己管状态</span><em>Orca / T3 Code（MIT）</em></div>
+          <div class="decide-row"><span>要多人同频道派活，要一个审批队列收口</span><em>Mira（Free 3 人）</em></div>
+          <div class="decide-row"><span>离开电脑时要用手机回答助手提问、授权</span><em>Mira 手机 App</em></div>
+          <div class="decide-row"><span>要对话留在可 grep、可打包的普通文件里</span><em>Mira（<code>~/.mirasim</code>）</em></div>
+          <div class="decide-row"><span>要跨机器互相派活</span><em>Mira Space Plus（付费）</em></div>
+          <div class="decide-row"><span>想按「谁更容易被封号」来选</span><em>没有可用数据</em></div>
+        </div>
+
+        <div class="h-label">归因层级</div>
+        <div class="legend">
+          <span class="tier official">官方可核</span>
+          <span class="tier shot">读图所得</span>
+          <span class="tier self">仅作者自述，未独立复核</span>
+          <span class="tier unv">未能核实</span>
+        </div>
+      </div>
+
+      <div class="hero-right">
+        <div class="graph-shell">
+          <div class="graph-title"><span>fig.01 · 全景索引</span><strong>2026-12-08</strong></div>
+          <svg viewBox="0 0 620 470" role="img" aria-label="三代工作台与四条可核对比轴的索引图">
+            <g class="edges">
+              <line x1="108" y1="74" x2="270" y2="74" />
+              <line x1="330" y1="74" x2="488" y2="74" />
+              <line x1="300" y1="104" x2="220" y2="166" />
+              <line x1="300" y1="104" x2="385" y2="166" />
+              <line x1="520" y1="106" x2="520" y2="166" />
+              <line x1="220" y1="228" x2="300" y2="286" />
+              <line x1="385" y1="228" x2="300" y2="286" />
+              <line x1="520" y1="228" x2="300" y2="286" />
+              <line x1="300" y1="342" x2="105" y2="396" />
+              <line x1="300" y1="342" x2="245" y2="396" />
+              <line x1="300" y1="342" x2="385" y2="396" />
+              <line x1="300" y1="342" x2="520" y2="396" />
+            </g>
+            <g class="node dim">
+              <circle cx="80" cy="74" r="28" />
+              <text x="80" y="74" text-anchor="middle">IDE</text>
+            </g>
+            <g class="node hot">
+              <circle cx="300" cy="74" r="30" />
+              <text x="300" y="74" text-anchor="middle">ADE</text>
+            </g>
+            <g class="node hot">
+              <circle cx="520" cy="74" r="32" />
+              <text x="520" y="74" text-anchor="middle">协作台</text>
+            </g>
+            <g class="node">
+              <circle cx="220" cy="197" r="31" />
+              <text x="220" y="197" text-anchor="middle">Orca</text>
+            </g>
+            <g class="node">
+              <circle cx="385" cy="197" r="33" />
+              <text x="385" y="197" text-anchor="middle">T3 Code</text>
+            </g>
+            <g class="node hot">
+              <circle cx="520" cy="197" r="31" />
+              <text x="520" y="197" text-anchor="middle">Mira</text>
+            </g>
+            <g class="node">
+              <circle cx="300" cy="314" r="28" />
+              <text x="300" y="314" text-anchor="middle">四轴</text>
+            </g>
+            <g class="node">
+              <circle cx="105" cy="425" r="29" />
+              <text x="105" y="425" text-anchor="middle">凭证</text>
+            </g>
+            <g class="node">
+              <circle cx="245" cy="425" r="29" />
+              <text x="245" y="425" text-anchor="middle">存储</text>
+            </g>
+            <g class="node">
+              <circle cx="385" cy="425" r="29" />
+              <text x="385" y="425" text-anchor="middle">并发</text>
+            </g>
+            <g class="node">
+              <circle cx="520" cy="425" r="29" />
+              <text x="520" y="425" text-anchor="middle">协作</text>
+            </g>
+            <text class="axis" x="14" y="24">gen 1 → gen 3</text>
+            <text class="axis" x="14" y="466">四条可核对比轴 · 见 02–04 节</text>
+          </svg>
+          <p class="graph-note">上排是原文的代际叙事（作者自制信息图，不构成事实证据）。中排是三家产品。下排是本卡实际核对的四条轴：凭证路径、上下文存储、并发上限、协作形态。</p>
+        </div>
+      </div>
+    </section>
+
+    <div class="divider">
+      <b>快速阅读到此结束。</b>上面的要点与选型速查已足够做出判断。下面四节给出三家在四条轴上的逐项证据（文件路径、端点、字段名、官方原话），第六节列出原文里没能站住的说法，第七节给出适用条件、未核清单和自己复核的方法。
+    </div>
+
+    <section class="section" id="sec-gen">
+      <div class="sec-head"><span class="sec-num">01</span><h2 class="sec-title">三代工作台：人和 AI 配合的最小单位变了</h2></div>
+      <p class="sec-lead">这条代际线来自原文的叙事框架，不是任何一方的官方定义。但 Mira 官方文档自己就用 ADE 一词把 Orca 与 T3 Code 归为第二代，并自称「下一代 Agent Workspace」，所以这条线在官方口径里站得住。</p>
+
+      <div class="table-wrap">
+        <table class="table">
+          <thead>
+            <tr><th>维度</th><th>IDE</th><th>ADE</th><th>协作工作台</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="dim">代表<small>原文框架</small></td>
+              <td data-label="IDE">VS Code / Cursor</td>
+              <td data-label="ADE">Orca、T3 Code</td>
+              <td data-label="协作工作台">Mira</td>
+            </tr>
+            <tr>
+              <td class="dim">配合单位</td>
+              <td data-label="IDE">围绕文件树和代码补全，人逐步确认</td>
+              <td data-label="ADE">单人本地多开，各在自己的 git worktree 里</td>
+              <td data-label="协作工作台">按岗位建频道，成员共用一个空间指挥同一个会话</td>
+            </tr>
+            <tr>
+              <td class="dim">官方定性<small>核验状态</small></td>
+              <td data-label="IDE"><span class="tier self">仅作者自述</span><span class="cell-note">原文的框架性概括，未见官方对应表述</span></td>
+              <td data-label="ADE"><span class="tier official">官方可核</span><span class="cell-note">Mira 官方文档把这一代称为「ADE（单人并行代码窗口，如 Orca、T3 Code）」，两家 MIT 开源，只用你各自另付的订阅</span></td>
+              <td data-label="协作工作台"><span class="tier official">官方可核</span><span class="cell-note">Mira 官方自称「下一代 Agent Workspace」</span></td>
+            </tr>
+            <tr>
+              <td class="dim">接团队</td>
+              <td data-label="IDE">—</td>
+              <td data-label="ADE">官方对比表：Orca 靠配对客户端共用一台 Remote Orca Server；T3 Code 靠配对链接连到你的服务器</td>
+              <td data-label="协作工作台">频道、话题、评论、产物批注；本机协作空间 Free 最多 3 人</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="sub">原文引用的两个外部案例</div>
+      <div class="grid2">
+        <article class="card">
+          <h3>heyyyy：3 个人 + 一支 agent 军团</h3>
+          <p>heyyyyAI Inc. 的产品 Heyyyy 是 AI 约会 / 社交模拟应用，2026 年 4 月上线，不是 SaaS 也不是开发者工具公司。原文只说「这家公司」，没交代它做什么。</p>
+          <ul>
+            <li><b>创始人一手自述（Kenshi Arasaki 公开长文）：</b>3 个人、没有任何外包、上线 7 个月、已跨过 8000 万美元年化收入并盈利；第二个孩子出生的那个夏天他不在公司，收入仍增长 25%；每个部门有自己的 Slack 频道和记忆，全天候工作；有一个 agent 的职责是构建其他 agent；agent 提出改进方案，由人审核。</li>
+            <li><b>一手自述里没有的：</b>原文写的「10 个常驻频道」和部门里的「监控」。一手列举的部门是市场、广告创意、客服、SEO、QA、产品分析、工程。</li>
+            <li><b>措辞出入：</b>原文写「年底预测 8000 万美元年化收入」，一手是「已经跨过」。</li>
+          </ul>
+        </article>
+        <article class="card">
+          <h3>「虚拟实习生 → 虚拟部门」</h3>
+          <p>出自 Leopold Aschenbrenner 2026 年的基金长信，报道里的小节名是 From coding agents to virtual departments。他把多数企业现在的 AI 助手称作虚拟实习生，认为下一个形态是虚拟部门。</p>
+          <ul>
+            <li><b>核验状态：</b>只有二手报道一致，未取得一手长信原文。</li>
+            <li><b>原文的展开解释是作者自己的引申：</b>「以前一个人守着一个对话框同步喂输入，现在一群 Agent 分岗位常驻频道，人站在流水线外面定方向、做拍板」不是长信原话。</li>
+          </ul>
+        </article>
+      </div>
+    </section>
+
+    <section class="section" id="sec-cred">
+      <div class="sec-head"><span class="sec-num">02</span><h2 class="sec-title">凭证路径：三家怎么用 Claude Code</h2></div>
+      <p class="sec-lead">这是原文最具体、也最容易误导人的一节。原文把 <code>reset_rate_limits</code> 标在 Orca 栏下，把 T3 Code 写成「兑换重置」，读起来像两家做了不同的事。源码里两家调用的是同一个端点。</p>
+
+      <div class="graph-shell" style="max-width:100%;margin-bottom:20px">
+        <div class="graph-title"><span>fig.02 · 凭证调用路径</span><strong>main 分支 2026-12-08</strong></div>
+        <svg viewBox="0 0 620 400" role="img" aria-label="三家读取凭据与请求端点的路径图">
+          <g class="edges">
+            <line x1="135" y1="80" x2="200" y2="80" />
+            <line x1="390" y1="80" x2="410" y2="80" />
+            <line x1="135" y1="200" x2="200" y2="200" />
+            <line x1="135" y1="330" x2="200" y2="330" />
+            <line x1="390" y1="200" x2="400" y2="200" />
+            <line x1="390" y1="330" x2="400" y2="330" />
+            <line class="bus" x1="400" y1="200" x2="400" y2="330" />
+            <line x1="400" y1="210" x2="410" y2="210" />
+            <line x1="400" y1="320" x2="410" y2="320" />
+          </g>
+          <g class="node hot">
+            <rect x="15" y="60" width="120" height="40" rx="3" />
+            <text x="75" y="80" text-anchor="middle">Mira</text>
+          </g>
+          <g class="node">
+            <rect x="15" y="180" width="120" height="40" rx="3" />
+            <text x="75" y="200" text-anchor="middle">Orca</text>
+          </g>
+          <g class="node">
+            <rect x="15" y="310" width="120" height="40" rx="3" />
+            <text x="75" y="330" text-anchor="middle">T3 Code</text>
+          </g>
+          <g class="node">
+            <rect x="200" y="60" width="190" height="40" rx="3" />
+            <text x="295" y="80" text-anchor="middle">claude auth login</text>
+          </g>
+          <g class="node sm">
+            <rect x="200" y="180" width="190" height="40" rx="3" />
+            <text x="295" y="200" text-anchor="middle">keychain / credentials-file</text>
+          </g>
+          <g class="node sm">
+            <rect x="200" y="310" width="190" height="40" rx="3" />
+            <text x="295" y="330" text-anchor="middle">.credentials.json（非 darwin）</text>
+          </g>
+          <g class="node">
+            <rect x="410" y="60" width="200" height="40" rx="3" />
+            <text x="510" y="80" text-anchor="middle">直连你自选的供应商</text>
+          </g>
+          <g class="node hot">
+            <rect x="410" y="190" width="200" height="40" rx="3" />
+            <text x="510" y="210" text-anchor="middle">GET api/oauth/usage</text>
+          </g>
+          <g class="node hot">
+            <rect x="410" y="300" width="200" height="40" rx="3" />
+            <text x="510" y="320" text-anchor="middle">POST reset_rate_limits</text>
+          </g>
+          <text class="axis" x="15" y="30">凭据来源 → 端点</text>
+          <text class="axis" x="15" y="386">蓝色两条端点由 Orca 与 T3 Code 共用</text>
+        </svg>
+        <p class="graph-note">Mira 一栏只画官方文档写明的部分。原文提到的 <code>get_usage</code>、<code>ANTHROPIC_BASE_URL</code> 与「隔离目录」在官方文档中 0 次命中，不画进路径。</p>
+      </div>
+
+      <div class="table-wrap">
+        <table class="table">
+          <thead>
+            <tr><th>维度</th><th>Mira</th><th>Orca</th><th>T3 Code</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="dim">核验层级</td>
+              <td data-label="Mira"><span class="tier official">官方文档</span> <span class="tier shot">原文配图</span></td>
+              <td data-label="Orca"><span class="tier official">源码 + Orca 官方文档</span></td>
+              <td data-label="T3 Code"><span class="tier official">源码（main 分支）</span></td>
+            </tr>
+            <tr>
+              <td class="dim">启动方式</td>
+              <td data-label="Mira">官方文档：Claude 账号在终端里运行 <span class="cell-code">claude auth login</span> 登录</td>
+              <td data-label="Orca">终端模式用 <span class="cell-code">node-pty</span> 跑原版 CLI（仓库中 194 处命中）</td>
+              <td data-label="T3 Code">原文称由 SDK 拉起本地 CLI 跑无头流式模式 <span class="tier unv">未能核实</span><span class="cell-note">仓库里 headless 有 107 处命中，但多为浏览器渲染相关</span></td>
+            </tr>
+            <tr>
+              <td class="dim">读 OAuth 凭据</td>
+              <td data-label="Mira">官方文档未说明；官方强调模型请求直连你自选的供应商，不经 Mira 平台额度中继</td>
+              <td data-label="Orca"><span class="cell-code">readClaudeOAuthCredentials</span>，来源枚举为 <span class="cell-code">scoped-keychain</span> / <span class="cell-code">legacy-keychain</span> / <span class="cell-code">credentials-file</span> / <span class="cell-code">none</span></td>
+              <td data-label="T3 Code"><span class="cell-code">readAccessToken</span>：<span class="cell-code">platform === "darwin"</span> 时直接返回 undefined，非 darwin 才读 <span class="cell-code">.credentials.json</span> 取 <span class="cell-code">claudeAiOauth.accessToken</span></td>
+            </tr>
+            <tr>
+              <td class="dim">请求 <span class="cell-code">api/oauth/usage</span></td>
+              <td data-label="Mira">官方文档未说明</td>
+              <td data-label="Orca"><span class="cell-code">OAUTH_USAGE_URL = 'https://api.anthropic.com/api/oauth/usage'</span></td>
+              <td data-label="T3 Code">GET <span class="cell-code">api/oauth/usage</span>，urlParams 带 <span class="cell-code">cedar_ember=1</span> 与 <span class="cell-code">skip_spend=1</span></td>
+            </tr>
+            <tr>
+              <td class="dim"><span class="cell-code">reset_rate_limits</span></td>
+              <td data-label="Mira">官方文档未说明</td>
+              <td data-label="Orca">命中于 <span class="cell-code">claude-reset-grant-client.ts</span>，<span class="cell-code">CLAUDE_RESET_PROGRAM = 'cedar_ember'</span>，带 claim / cooldown / already_used / not_limited 状态机</td>
+              <td data-label="T3 Code">POST <span class="cell-code">/api/organizations/{org}/reset_rate_limits</span>，body 为 <span class="cell-code">{ program, grant_id, request_id }</span>，超时 25 秒</td>
+            </tr>
+            <tr>
+              <td class="dim">额度查询</td>
+              <td data-label="Mira">原文称走原版 CLI 自带的 <span class="cell-code">get_usage</span> <span class="tier self">仅作者自述</span><span class="cell-note">官方 llms-full 中 0 次命中</span></td>
+              <td data-label="Orca">官方文档：Settings → Accounts → Claude → Claude usage polling <b>默认开启</b></td>
+              <td data-label="T3 Code">请求头带 <span class="cell-code">authorization: Bearer</span>、<span class="cell-code">anthropic-beta: oauth-2025-04-20</span>、<span class="cell-code">user-agent: claude-cli/${version} (external, cli)</span></td>
+            </tr>
+            <tr>
+              <td class="dim">能否关掉</td>
+              <td data-label="Mira">—</td>
+              <td data-label="Orca">官方文档：持久化设置 <span class="cell-code">claudeOAuthUsageEnabled: false</span> 可关闭；关闭后手动刷新、账号切换、mobile / web 客户端刷新都不再请求该端点，改用 Claude Code 的 status-line 数据</td>
+              <td data-label="T3 Code"><span class="tier unv">本次未核实</span></td>
+            </tr>
+            <tr>
+              <td class="dim">触发时机</td>
+              <td data-label="Mira">原文称只有切自定义端点或用 Mira 平台额度时才改 <span class="cell-code">ANTHROPIC_BASE_URL</span> 走路由层 <span class="tier self">仅作者自述</span><span class="cell-note">行为层面官方可核：仅在主动选用 Mira 平台额度或托管云空间时，请求才经 Mira 转发</span></td>
+              <td data-label="Orca">官方文档：窗口激活后一次，之后约每 15 分钟；窗口回前台且上次检查超 5 分钟；切换 Claude 账号或 runtime；手动刷新；Orca Mobile / web 客户端连接或刷新</td>
+              <td data-label="T3 Code"><span class="tier unv">本次未核实</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="note warn"><b>政策背景（全部为二手报道，未取得 Anthropic 一手条款原文）：</b>2026-02 条款更新禁止 Free / Pro / Max 的 OAuth token 用于 Agent SDK 等产品；2026-04-04 限制 OpenClaw 等第三方 harness 走订阅额度；2026-05-13 恢复接入并改为固定 Agent SDK 月度额度；2026-10-07 / 10-11 宣布 Max / Team 加送月度 API 额度（Pro 不在名单）；2026-10-15 官方确认订阅额度可用于 Agent SDK 及所有相关第三方应用。原文发布于 2026-12-08，晚于 10-15 的确认。</div>
+    </section>
+
+    <section class="section" id="sec-store">
+      <div class="sec-head"><span class="sec-num">03</span><h2 class="sec-title">存储方案：上下文落在哪里</h2></div>
+      <p class="sec-lead">这一轴的证据最不均衡。Mira 一侧有官方文档加一张终端截图，可以落到具体目录和文件；Orca 与 T3 Code 的存储层本次没有深入核实，原文给的库文件名只能按「未能核实」呈现。</p>
+
+      <div class="table-wrap">
+        <table class="table">
+          <thead>
+            <tr><th>维度</th><th>Mira</th><th>Orca</th><th>T3 Code</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="dim">核验层级</td>
+              <td data-label="Mira"><span class="tier official">官方文档</span> <span class="tier shot">原文终端截图</span></td>
+              <td data-label="Orca"><span class="tier unv">未能核实</span><span class="cell-note">本次未深入 Orca 存储层</span></td>
+              <td data-label="T3 Code"><span class="tier unv">未能核实</span><span class="cell-note">本次未深入 T3 Code 存储层</span></td>
+            </tr>
+            <tr>
+              <td class="dim">官方确认的落点</td>
+              <td data-label="Mira"><span class="cell-code">~/.mirasim</span>：服务端状态，含设置 <span class="cell-code">setting.json</span>、会话记录和本机用量数据；工作区文件与会话均以纯文件保存在你自己的硬盘</td>
+              <td data-label="Orca">Mira 官方对比表「数据与锁定」栏：本机文件留在自己电脑上</td>
+              <td data-label="T3 Code">同左</td>
+            </tr>
+            <tr>
+              <td class="dim">原文给的具体结构</td>
+              <td data-label="Mira"><span class="cell-code">chat/rooms/&lt;room&gt;/</span> 下有 <span class="cell-code">log/</span>（JSONL 原始事件日志）、<span class="cell-code">md/</span>（派生 Markdown 阅读副本）、<span class="cell-code">room.json</span>；<span class="cell-code">sessions/&lt;agent&gt;/&lt;id&gt;/</span> 下有 <span class="cell-code">record.json</span>、<span class="cell-code">turns.jsonl</span>、<span class="cell-code">workspace</span> <span class="tier shot">读图所得</span></td>
+              <td data-label="Orca">原文称自己不存对话正文，直接扫描各家原生存储目录做索引 <span class="tier unv">未能核实</span></td>
+              <td data-label="T3 Code">原文称自有状态写进 <span class="cell-code">~/.t3/userdata/statev2.sqlite</span> 事件溯源数据库 <span class="tier unv">未能核实</span></td>
+            </tr>
+            <tr>
+              <td class="dim">原文给了但没证实的</td>
+              <td data-label="Mira"><span class="cell-code">chat/blobs/sha256/</span> 的 sha256 子层（截图只到 <span class="cell-code">blobs</span> 一层）、<span class="cell-code">chat-backups/</span>（截图未列 <span class="cell-code">~/.mirasim/</span> 根目录）、<span class="cell-code">record.json</span> 里的 <span class="cell-code">nativeSessionId</span>、与 <span class="cell-code">~/.claude/projects/</span> 和 <span class="cell-code">~/.codex/sessions/</span> 的对照 <span class="tier self">读图未证实</span></td>
+              <td data-label="Orca"><span class="cell-code">profile-state.db</span>、<span class="cell-code">orchestration.db</span> <span class="tier unv">未能核实</span></td>
+              <td data-label="T3 Code">跨模型切换时把历史转写进新模型 prompt、默认预算 16,000 token <span class="tier unv">未能核实</span></td>
+            </tr>
+            <tr>
+              <td class="dim">格式与可读性</td>
+              <td data-label="Mira">JSONL 与 Markdown 普通文件；截图里 <span class="cell-code">rg -c</span> 跨 rooms 搜同一句话，同时命中 JSONL 与 md 各一条 <span class="tier shot">读图所得</span><span class="cell-note">原文称「别的 Agent 拿到路径能直接读」属作者自述</span></td>
+              <td data-label="Orca">未核实</td>
+              <td data-label="T3 Code">原文称 SQLite，未核实</td>
+            </tr>
+            <tr>
+              <td class="dim">迁移与导入</td>
+              <td data-label="Mira">官方：一键只读导入 Orca、T3 Code、Conductor、Cursor 的项目与旧会话；Claude Code、Codex 的对话还在它们自己记的地方，对方的文件只读不改</td>
+              <td data-label="Orca">—</td>
+              <td data-label="T3 Code">—</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="sub">Mira 本机目录（官方确认根目录用途，结构读图所得）</div>
+      <div class="codebox">~/.mirasim/                       官方：设置 setting.json、会话记录、本机用量数据
+├── chat/
+│   ├── rooms/&lt;room&gt;/
+│   │   ├── log/00000001.jsonl   原始事件日志（读图）
+│   │   ├── md/2026-12-07.md     派生的 Markdown 阅读副本（读图）
+│   │   └── room.json            （读图）
+│   ├── blobs/                   截图只到这一层；原文说的 sha256 子层未证实
+│   └── assistants.json / assistants/ / assistant-memory/ / chat.json / index / bin
+└── sessions/
+    ├── antigravity/  claude/  codex/  grok/
+    └── codex/&lt;id&gt;/
+        ├── record.json          原文说里面有 nativeSessionId，图中不可见
+        ├── turns.jsonl          （读图）
+        └── workspace            （读图）</div>
+    </section>
+
+    <section class="section" id="sec-conc">
+      <div class="sec-head"><span class="sec-num">04</span><h2 class="sec-title">并发与协作形态：同时开几十个会话怎么管得住</h2></div>
+      <p class="sec-lead">Mira 是三家里唯一有官方并发设置项和收口队列的。Orca 与 T3 Code 在这一轴上的官方信息只有「智能体跑在哪里」和「别人怎么连进来」，本次没有核到并发上限。</p>
+
+      <div class="sub">Mira 的并发机制（官方文档）</div>
+      <div class="flow">
+        <div class="step"><b>01</b><strong>派活</strong><p>从消息交给 Mira Bot，或从会话自己指挥；成员可在同一共享会话里轮流发指令。</p></div>
+        <div class="step"><b>02</b><strong>撞上限</strong><p>设置 › 运行规则 ›「同时运行的会话」设了上限时，超出的会话显示「等空位」。</p></div>
+        <div class="step"><b>03</b><strong>自动补位</strong><p>有会话结束，等空位的会话就自动开始。Windows 上默认按内存设上限。</p></div>
+        <div class="step"><b>04</b><strong>收口</strong><p>助手问询、完工回报和异常集中进「待你过目」；官方对比文写「只有要你拍板的才进『待你过目』」。</p></div>
+      </div>
+
+      <div class="sub">三家对照</div>
+      <div class="table-wrap">
+        <table class="table">
+          <thead>
+            <tr><th>维度</th><th>Mira</th><th>Orca</th><th>T3 Code</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="dim">并发上限设置</td>
+              <td data-label="Mira"><span class="tier official">官方可核</span> 设置 › 运行规则 ›「同时运行的会话」；设了上限时超出的会话显示「等空位」，有会话结束就自动开始</td>
+              <td data-label="Orca"><span class="tier unv">本次未核</span></td>
+              <td data-label="T3 Code"><span class="tier unv">本次未核</span></td>
+            </tr>
+            <tr>
+              <td class="dim">默认值</td>
+              <td data-label="Mira">官方文档只写「Windows 上默认按内存设上限」，<b>macOS 默认值官方未说明</b>；官网首页写「Run unlimited agents at once」属营销口径</td>
+              <td data-label="Orca">—</td>
+              <td data-label="T3 Code">—</td>
+            </tr>
+            <tr>
+              <td class="dim">原文给的并发数字</td>
+              <td data-label="Mira">16.18 秒内派发 24 个独立 Codex 会话；09:42:06 宿主快照 23 运行 / 1 完成 / 0 排队 <span class="tier self">本机助手自报</span><span class="cell-note">原图注明「本轮沿用既有调研观察，未另起压测」；与正文「跑了一次真实压测」不符</span></td>
+              <td data-label="Orca">原文只有定性描述：窗口一多，人脑跟不上满屏滚动的终端输出</td>
+              <td data-label="T3 Code">同左</td>
+            </tr>
+            <tr>
+              <td class="dim">收口机制</td>
+              <td data-label="Mira">「待你过目」是官方功能名 <span class="tier official">官方可核</span>；面板里的置顶、优先级、批量归档、标已读、自动处理规则档位 <span class="tier shot">读图所得</span></td>
+              <td data-label="Orca">—</td>
+              <td data-label="T3 Code">—</td>
+            </tr>
+            <tr>
+              <td class="dim">多人怎么用</td>
+              <td data-label="Mira">Free：本机协作空间最多 3 人；成员共用一个空间、一起指挥同一个会话，每条消息标明发送人</td>
+              <td data-label="Orca">官方对比表：几个配对的客户端可以共用一台 Remote Orca Server；同事可以从 Slack、Linear、GitHub 问你的 Bot</td>
+              <td data-label="T3 Code">官方对比表：用配对链接让别的客户端连到你的服务器，权限由你选</td>
+            </tr>
+            <tr>
+              <td class="dim">智能体跑在哪里</td>
+              <td data-label="Mira">官方对比表：我们托管的协作空间、你自己的电脑，或你的 SSH 服务器</td>
+              <td data-label="Orca">官方对比表：你的电脑、SSH 主机、Remote Orca Server，或你自己云账号里的虚拟机</td>
+              <td data-label="T3 Code">官方对比表：你自己的机器，经局域网、Tailscale 或 T3 Connect 连过去</td>
+            </tr>
+            <tr>
+              <td class="dim">跨机器派活</td>
+              <td data-label="Mira">组网 UI 真实存在 <span class="tier shot">读图所得</span>：在组网里任一空间的会话中说「去 …」或 @ 它，智能体就会过去做。<b>但组网属 Space Plus 付费档，Free 不含</b></td>
+              <td data-label="Orca">靠共用一台 Remote Orca Server</td>
+              <td data-label="T3 Code">靠配对链接连到你的服务器</td>
+            </tr>
+            <tr>
+              <td class="dim">付费边界<small>价格核对 2026-12-08</small></td>
+              <td data-label="Mira">Free $0（3 人）；Space Plus $19 起 / 空间 / 月（含 6 人，加人 $6 / 人 / 月，含多空间组网、按工作区分权限、对外发布）；可选云空间 $49 起 / 月</td>
+              <td data-label="Orca">自管服务器或自有云虚拟机</td>
+              <td data-label="T3 Code">自管主机；Mira 官方对比表写超 3 台需付费 T3 Chat</td>
+            </tr>
+            <tr>
+              <td class="dim">地域限制</td>
+              <td data-label="Mira">协作空间暂不对中国大陆、香港、澳门开放；本机工作台不受此限</td>
+              <td data-label="Orca">—</td>
+              <td data-label="T3 Code">—</td>
+            </tr>
+            <tr>
+              <td class="dim">订阅共用</td>
+              <td data-label="Mira">官方 FAQ：团队不能共用一个 Claude 订阅；不管用哪个应用，个人的 Claude、ChatGPT 订阅都只给本人用</td>
+              <td data-label="Orca">同左</td>
+              <td data-label="T3 Code">同左</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="note"><b>关于「待你过目」里两条不能当结论的说法：</b>「高风险动作会被自动挡在推荐批量之外」与「后台能按个人设置自动收掉不重要的知会」，来源是原文截图里 AI 助手的汇报文字加一句「本机发布包 7 项断言全部通过」，未独立复核。同一张图里的「30 条支线几十秒清零」自己标了「仍需实测」。</div>
+    </section>
+
+    <section class="section" id="sec-setup">
+      <div class="sec-head"><span class="sec-num">05</span><h2 class="sec-title">下载入口、安装方式与初次使用</h2></div>
+      <p class="sec-lead">原文 05 节承诺的「三步配置法」在正文和全部配图里都不存在（见 06 节第 6 条）。这里给的是 Mira 官方 quickstart 的三步，来源是官方文档，不是原文。</p>
+
+      <div class="grid2">
+        <article class="card">
+          <h3>下载入口</h3>
+          <ul>
+            <li><b>Mira 桌面端：</b>官网 mira.pro，官方文档「安装 Mira」一节给出各平台安装包。本卡未核具体下载页 URL 与安装包文件名。</li>
+            <li><b>Mira 手机端：</b>安卓版；iPhone 从 App Store 下载。Free 档写「Desktop, phone and iPad in sync」。</li>
+            <li><b>Orca：</b><code>github.com/stablyai/orca</code>。本卡未核具体 Release 页面。</li>
+            <li><b>T3 Code：</b><code>github.com/pingdotgg/t3code</code>。本卡未核具体 Release 页面。</li>
+          </ul>
+        </article>
+        <article class="card">
+          <h3>安装方式（官方）</h3>
+          <ul>
+            <li><b>macOS：</b>13 Ventura 及以上，Apple 芯片与 Intel 各一包。</li>
+            <li><b>Windows：</b>10 1809 及以上。</li>
+            <li><b>Linux：</b>AppImage 与 .deb，适用于 Ubuntu 22.04 或同代发行版。</li>
+            <li><b>移动端：</b>手机 App 登录同一个账号，连回设为协作空间的电脑，看会话、发消息、回答提问和授权；代码留在电脑上。</li>
+          </ul>
+        </article>
+      </div>
+
+      <div class="sub">初次使用引导：官方 quickstart 三步</div>
+      <div class="flow">
+        <div class="step"><b>01</b><strong>安装顶尖智能体</strong><p>官方内置 11 种：Claude Code、Codex、Kimi Code、DeepSeek Harness（DSH）、Pi、Antigravity、Qwen Code、ZCode、Grok Build、OpenCode、CodeBuddy Code。</p></div>
+        <div class="step"><b>02</b><strong>额度配置</strong><p>用 Agent / Model 自己的账号，或用 Mira 额度。官方写「Your own API keys, no added fees」。</p></div>
+        <div class="step"><b>03</b><strong>选一种用法开始</strong><p>从消息开始交给 Mira Bot，或从会话开始自己指挥。</p></div>
+        <div class="step"><b>—</b><strong>原文承诺的三步</strong><p>原文 05 节说「直接照着这三步用 Mira 免费版就能起手」，但三步内容在正文与全部配图中都不存在。本卡不补写。</p></div>
+      </div>
+
+      <div class="sub">核心配置项</div>
+      <div class="grid3">
+        <article class="card">
+          <h3>助手配置</h3>
+          <p><span class="tier shot">读图所得</span> 与官方 /docs/bots 一致。字段：职责（选填，每次开工都会带上，Mira Bot 也按这段分配工作）、智能体、模型、推理强度、额度来源。原文截图里这一组填的是 Codex / GPT-6.2 Sol / medium / 自动。</p>
+        </article>
+        <article class="card">
+          <h3>并发与外观</h3>
+          <p>设置 › 运行规则 ›「同时运行的会话」。灵动岛官方文档写<b>默认关闭</b>：窗口右下角「外观」›「灵动岛」选「显示」，或菜单栏 View › Turn Island。</p>
+        </article>
+        <article class="card">
+          <h3>账号</h3>
+          <p>Claude 账号在终端里运行 <code>claude auth login</code> 登录；Claude Code、Codex、Antigravity 可各存多个登录账号。手机端额度来源可选「本机账号 · 终端登录」。</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="section" id="sec-lic">
+      <div class="sec-head"><span class="sec-num">06</span><h2 class="sec-title">适用场景与许可付费边界</h2></div>
+
+      <div class="grid2">
+        <article class="card">
+          <h3>适用场景</h3>
+          <ul>
+            <li>在 Orca / T3 Code / Mira 之间做 ADE 选型，先看清代际差别再对照三家真实的凭证路径。</li>
+            <li>同时开二十几路会话做多课题调研，用审批队列把信息流压成一个清单，人只做拍板。</li>
+            <li>要在本机保留可 grep、可打包带走的对话与会话记录，避免平台锁定。</li>
+            <li>把「按岗位建频道 + 团队同频道派活」的玩法搬到自己的电脑上。</li>
+            <li>离开电脑时用手机回答助手提问、授权动作。</li>
+          </ul>
+        </article>
+        <article class="card">
+          <h3>许可与付费</h3>
+          <ul>
+            <li><b>Mira：</b>商业产品。Free $0；Personal Plus $19 / 30 天；Space Plus $19 起 / 空间 / 月；可选云空间 $49 起 / 月；席位 $6 / 人 / 月。价格核对日期 2026-12-08。</li>
+            <li><b>Orca：</b>MIT，<code>github.com/stablyai/orca</code>，165,639 Stars（GitHub API，2026-12-08 查询）。</li>
+            <li><b>T3 Code：</b>MIT，<code>github.com/pingdotgg/t3code</code>，93,141 Stars（GitHub API，2026-12-08 查询）。</li>
+            <li><b>官方对两家的定性：</b>Orca 和 T3 Code 以 MIT 许可开源，只用你各自另付的订阅；两家都能把 Claude Code、Codex 并排跑，各在自己的 git worktree 里，在自己电脑上用都免费。</li>
+          </ul>
+        </article>
+      </div>
+    </section>
+
+    <section class="section" id="sec-check">
+      <div class="sec-head"><span class="sec-num">07</span><h2 class="sec-title">原文哪些说法没站住</h2></div>
+      <p class="sec-lead">原文是一篇个人推荐长文，不是评测报告。下面 11 条按「原文怎么说 / 一手来源怎么说 / 结论」列出，证据用具体路径、端点、字段名和数字。</p>
+
+      <article class="claim">
+        <div class="claim-head"><b>01</b><h3><code>reset_rate_limits</code> 是 Orca 独有</h3></div>
+        <div class="claim-row"><span class="k">原文怎么说</span><span class="v">02 节配图把 <code>reset_rate_limits</code> 标在 Orca 栏下（灰色注解「源码里另有 reset_rate_limits 逻辑」），把 T3 Code 一栏写成「非 macOS 环境读 <code>.credentials.json</code> 查用量并兑换重置」。</span></div>
+        <div class="claim-row"><span class="k">一手来源</span><span class="v">T3 Code 的 <code>apps/server/src/provider/claudeResetCredits.ts</code> 同样 POST <code>/api/organizations/{org}/reset_rate_limits</code>，body 为 <code>{ program, grant_id, request_id }</code>。Orca 命中在 <code>claude-reset-grant-client.ts</code>，program 常量为 <code>cedar_ember</code>。</span></div>
+        <div class="claim-row"><span class="k">结论</span><span class="v"><b>两家调用同一个端点。</b>原文的画法掩盖了这一点。真正的差别在读取凭据的位置和触发条件：Orca 走 keychain / credentials-file 且轮询默认开，T3 Code 在非 darwin 才读 <code>.credentials.json</code>。</span></div>
+      </article>
+
+      <article class="claim">
+        <div class="claim-head"><b>02</b><h3>16.18 秒派 24 个会话是一次真实压测</h3></div>
+        <div class="claim-row"><span class="k">原文怎么说</span><span class="v">03 节正文：「我直接拿这台 Mac 上的 Mira 跑了一次真实压测」，16.18 秒内派出 24 个独立 Codex 会话。</span></div>
+        <div class="claim-row"><span class="k">一手来源</span><span class="v">03 节配图是作者本机 AI 助手「调研员」的回复气泡，数字由它自报，同一张图写明「本轮沿用既有调研观察，未另起压测」。09:42:06 宿主快照的 23 运行 / 1 完成 / 0 排队同属这一次观察。</span></div>
+        <div class="claim-row"><span class="k">结论</span><span class="v"><b>只能写成「作者本机助手自报的一次观察」。</b>它证明「同时运行的会话」这个设置项存在、作者本机生效值为「不限」，不构成并发性能基准。</span></div>
+      </article>
+
+      <article class="claim">
+        <div class="claim-head"><b>03</b><h3>Orca 最稳，Mira 其次，T3 Code 最容易被检测</h3></div>
+        <div class="claim-row"><span class="k">原文怎么说</span><span class="v">02 节结论：「整体来说，Orca 是最稳的，Mira 其次，T3 Code 则比较容易被检测到问题。」</span></div>
+        <div class="claim-row"><span class="k">一手来源</span><span class="v">同一节配图的副标题自己写「封号率没有公开数据；以下是 2026-12-07 本机与源码核实的调用路径」。另有公开反向说法：Theo 在 2026-03-24 的视频《T3Code got banned from Claude???》中称 T3 Code 可正常使用、不受 Anthropic 限制，理由是它调用本机已装的官方 Claude Code CLI 与 Agent SDK，沿用该 CLI 已有登录态（该说法来自 36 氪 / 新浪财经转载，未直接观看原视频）。</span></div>
+        <div class="claim-row"><span class="k">结论</span><span class="v"><b>这是作者个人判断，不能写成结论。</b>可核的只有调用路径本身。T3 Code 读 <code>.credentials.json</code> 并 POST <code>reset_rate_limits</code> 与「不受限」的说法之间存在张力，属于未决争议，本卡不替任一方下判断。</span></div>
+      </article>
+
+      <article class="claim">
+        <div class="claim-head"><b>04</b><h3>Mira 的解法叫 AFV（Agentic File Virtualization）</h3></div>
+        <div class="claim-row"><span class="k">原文怎么说</span><span class="v">04 节标题即「AFV 底层实现」，把 AFV 当作 Mira 的官方解法名。</span></div>
+        <div class="claim-row"><span class="k">一手来源</span><span class="v">在 <code>mira.pro/llms-full.zh.txt</code> 全文中 AFV <b>0 次命中</b>。官方对同一能力的表述是「无平台锁定（本地普通文件）」，并写明工作区文件与会话均以纯文件保存在你自己的硬盘。</span></div>
+        <div class="claim-row"><span class="k">结论</span><span class="v"><b>AFV 是作者自用术语，不是官方功能名。</b>能力本身官方可核，术语本身不可核。</span></div>
+      </article>
+
+      <article class="claim">
+        <div class="claim-head"><b>05</b><h3>heyyyy 有 10 个常驻 Slack 频道</h3></div>
+        <div class="claim-row"><span class="k">原文怎么说</span><span class="v">01 节：heyyyy 把增长、客服、质检、监控甚至「造新 Agent」全拆进 10 个常驻频道。</span></div>
+        <div class="claim-row"><span class="k">一手来源</span><span class="v">创始人 Kenshi Arasaki 的公开长文只说「每个部门都有自己的 Slack 频道、自己的记忆，全天候工作」，列举的部门是市场、广告创意、客服、SEO、QA、产品分析、工程。</span></div>
+        <div class="claim-row"><span class="k">结论</span><span class="v"><b>「10」在任何来源里都不存在，「监控」部门也未出现。</b>「每部门一个频道 + 独立记忆 + 全天候 + 有 agent 专职造 agent」这四项有一手自述支撑。</span></div>
+      </article>
+
+      <article class="claim">
+        <div class="claim-head"><b>06</b><h3>05 节有「三步配置法」和「我这轮还没验成的四个边界」</h3></div>
+        <div class="claim-row"><span class="k">原文怎么说</span><span class="v">原文开头承诺「翻到 05 节，带走明天就能落地的三步配置法」「顺手避开我这轮还没验成的四个边界」。</span></div>
+        <div class="claim-row"><span class="k">一手来源</span><span class="v">05 节指定配图读图后是 Mira「设置」页里「调研员」助手的编辑面板（职责 / 智能体 / 模型 / 推理强度 / 额度来源），不是三步配置法。正文与全部 10 张配图中都没有三步文字，也没有四个边界。</span></div>
+        <div class="claim-row"><span class="k">结论</span><span class="v"><b>两处都是无法兑现的承诺。</b>本卡改用官方 quickstart 的三步并标明来源（见 05 节），不补写原文没有的内容。</span></div>
+      </article>
+
+      <article class="claim">
+        <div class="claim-head"><b>07</b><h3>不同空间可以组网一起使用</h3></div>
+        <div class="claim-row"><span class="k">原文怎么说</span><span class="v">05 节：「每一个设备都是一个『空间』」，「不同空间也可以组网一起使用」，机器 A 的 Agent 可以跑机器 B 的代码。</span></div>
+        <div class="claim-row"><span class="k">一手来源</span><span class="v">mira.pro/pricing 的 Space Plus 档写「Link spaces and send work across them」；FAQ 写「Free runs on your own computer with your own accounts, for up to 3 people. Space Plus adds more people, space networking, public publishing and per-workspace permissions」。</span></div>
+        <div class="claim-row"><span class="k">结论</span><span class="v"><b>组网 UI 真实存在，但属 Space Plus 付费档（$19 起 / 空间 / 月），Free 不含。</b>原文没有说明这是付费功能。</span></div>
+      </article>
+
+      <article class="claim">
+        <div class="claim-head"><b>08</b><h3><code>chat/blobs/sha256/</code>、<code>chat-backups/</code>、<code>nativeSessionId</code></h3></div>
+        <div class="claim-row"><span class="k">原文怎么说</span><span class="v">04 节：附件连同元数据落在 <code>chat/blobs/sha256/</code>；备份放在 <code>chat-backups/</code>；<code>record.json</code> 里的 <code>nativeSessionId</code> 能对上 <code>~/.claude/projects/</code> 和 <code>~/.codex/sessions/</code> 里的原生 JSONL。</span></div>
+        <div class="claim-row"><span class="k">一手来源</span><span class="v">原文 04 节终端截图里 <code>ls ~/.mirasim/chat</code> 只到 <code>blobs</code> 一层，没有 sha256 子目录；截图没有列 <code>~/.mirasim/</code> 根目录，所以看不到 <code>chat-backups/</code>；<code>record.json</code> 的字段在图中不可见。官方文档只确认 <code>~/.mirasim</code> 根目录用途。</span></div>
+        <div class="claim-row"><span class="k">结论</span><span class="v"><b>这三项读图未证实。</b>能证实的是 <code>chat/rooms/&lt;room&gt;/{log,md,room.json}</code> 与 <code>sessions/&lt;agent&gt;/&lt;id&gt;/{record.json,turns.jsonl,workspace}</code>。</span></div>
+      </article>
+
+      <article class="claim">
+        <div class="claim-head"><b>09</b><h3>Orca 的用量轮询默认开启（漏了能关）</h3></div>
+        <div class="claim-row"><span class="k">原文怎么说</span><span class="v">02 节：Orca「额度轮询默认开启，进程自己读 OAuth 凭据打 <code>api/oauth/usage</code>」。</span></div>
+        <div class="claim-row"><span class="k">一手来源</span><span class="v">Orca 官方文档 <code>docs/site/content/docs/agents/usage-tracking.mdx</code> 写明「Settings → Accounts → Claude → Claude usage polling is on by default」，同页写可用持久化设置 <code>claudeOAuthUsageEnabled: false</code> 关闭，关闭后连手动刷新、账号切换、mobile / web 刷新都不再请求该端点，改用 Claude Code 的 status-line 数据。</span></div>
+        <div class="claim-row"><span class="k">结论</span><span class="v"><b>默认开启属实，可关闭这一点原文漏了。</b>选型时这条比「默认开启」更有用。</span></div>
+      </article>
+
+      <article class="claim">
+        <div class="claim-head"><b>10</b><h3>「同时运行的会话」实际生效值为不限</h3></div>
+        <div class="claim-row"><span class="k">原文怎么说</span><span class="v">03 节：设置里「同时运行的会话」实际生效值为「不限」。</span></div>
+        <div class="claim-row"><span class="k">一手来源</span><span class="v">官方文档只写「设了上限时，超出的会话显示『等空位』，有会话结束就自动开始。Windows 上默认按内存设上限」，<b>没有写 macOS 默认值，也没有「不限」这个选项</b>。官网首页写「Run unlimited agents at once」属营销口径。</span></div>
+        <div class="claim-row"><span class="k">结论</span><span class="v"><b>「不限」是作者本机观察加官方营销口径，不是官方文档承诺。</b>要确认默认值，只能在自己机器上打开设置看。</span></div>
+      </article>
+
+      <article class="claim">
+        <div class="claim-head"><b>11</b><h3>「智能体 12 个」与官方「内置 11 种」</h3></div>
+        <div class="claim-row"><span class="k">原文怎么说</span><span class="v">原文配图标题栏写「智能体 12 个」，可见 11 项。</span></div>
+        <div class="claim-row"><span class="k">一手来源</span><span class="v">官方写「内置 11 种智能体」，与图中可见的 11 项逐项一致；第 12 项在图中被截断。</span></div>
+        <div class="claim-row"><span class="k">结论</span><span class="v"><b>以官方 11 种为准。</b>图中版本号与额度百分比是 2026-12-08 的时点快照，会过期，本卡不引用。</span></div>
+      </article>
+    </section>
+
+    <section class="section" id="sec-edge">
+      <div class="sec-head"><span class="sec-num">08</span><h2 class="sec-title">边界与行动</h2></div>
+      <p class="sec-lead">本次没有在本地安装实测 Mira，所有 Mira 行为来自官方文档与原文配图；Orca 与 T3 Code 的凭证路径来自 main 分支源码与 Orca 官方文档，存储层没有核实。</p>
+
+      <div class="grid2">
+        <article class="card">
+          <h3>本次未核清单</h3>
+          <ul>
+            <li>Orca 存储层：不存对话正文、扫原生目录做索引、<code>profile-state.db</code>、<code>orchestration.db</code>。</li>
+            <li>T3 Code 存储层：<code>~/.t3/userdata/statev2.sqlite</code>、跨模型转写、16,000 token 预算。</li>
+            <li>T3 Code「由 SDK 拉起本地 CLI 跑无头流式模式」。</li>
+            <li>macOS 上「同时运行的会话」的默认值。</li>
+            <li>Anthropic 订阅政策的一手条款原文。</li>
+            <li>Leopold Aschenbrenner 长信原文。</li>
+            <li>原文封面图与两个视频（读图失败，内容未知）。</li>
+            <li>Mira 官方对比文《同时跑 20 个智能体：Orca、T3 Code、Mira 各怎么管》（2026-12-05）本次未抓取。</li>
+          </ul>
+        </article>
+        <article class="card">
+          <h3>自己复核的方法</h3>
+          <ul>
+            <li><b>Orca 凭证路径：</b>读 <code>src/main/rate-limits/providers/claude/</code> 下的 <code>claude-oauth-usage-request.ts</code>、<code>claude-oauth-credentials.ts</code>、<code>claude-reset-grant-client.ts</code>，以及 <code>docs/site/content/docs/agents/usage-tracking.mdx</code>。</li>
+            <li><b>T3 Code 凭证路径：</b>读 <code>apps/server/src/provider/claudeResetCredits.ts</code>，搜 <code>readAccessToken</code> 与 <code>reset_rate_limits</code>。</li>
+            <li><b>Mira 存储：</b>装好后依次 <code>ls ~/.mirasim</code>、<code>ls ~/.mirasim/chat/rooms</code>、<code>ls ~/.mirasim/sessions</code>，对照本卡 03 节的目录树。</li>
+            <li><b>Mira 并发默认值：</b>设置 › 运行规则 ›「同时运行的会话」，看本机实际值。</li>
+          </ul>
+        </article>
+      </div>
+
+      <div class="note danger"><b>不要混淆的对象：</b>Mira（mira.pro 桌面应用，原名 Mirasim，运营主体 Mirasim, Inc.）与 <code>github.com/runmira/mira</code> 不是同一个项目。后者 Apache-2.0、2 Stars，命令名与配置目录都不同，关系未由官方文档说明，本卡不引用它。官方文档另点名与 Mira Fertility、Mira Terminal 等同名产品没有任何关系。「AFV」是作者自用术语；「待你过目」是官方功能名，「收件箱」在官方 llms-full 中 0 次命中。heyyyy 是 AI 约会 / 社交模拟应用，不是 SaaS 或开发者工具公司。</div>
+
+      <div class="note"><b>行动建议：</b>先按三张表对齐自己的硬约束——是否必须多人同频道、是否必须手机远程、是否必须状态文件可读——再决定迁移。关心账号风险时，把「读 OAuth 凭据、请求 <code>api/oauth/usage</code>、POST <code>reset_rate_limits</code>」这三件可核事实当作判断依据，稳定性排序不要当结论。组网、云空间和更多席位都要付费，先算清成本再迁移。</div>
+    </section>
+
+    <section class="section" id="sec-src">
+      <div class="sec-head"><span class="sec-num">09</span><h2 class="sec-title">来源</h2></div>
+      <ul class="sources">
+        <li>原文：WquGuru《最强ADE Mira：完整对比Orca、T3 Code》，2026-12-08 — <a href="https://x.com/wquguru/status/2130177458230226953" target="_blank" rel="noreferrer">WquGuru 的 X 帖子</a>（同一条推文的 Article 版本是它的长文展开）</li>
+        <li>Mira 官方文档全文 — <a href="https://mira.pro/llms-full.zh.txt" target="_blank" rel="noreferrer">mira.pro/llms-full.zh.txt</a></li>
+        <li>Mira 官网首页 — <a href="https://mira.pro/" target="_blank" rel="noreferrer">mira.pro</a></li>
+        <li>Mira 定价 — <a href="https://mira.pro/pricing" target="_blank" rel="noreferrer">mira.pro/pricing</a></li>
+        <li>Mira 官方对比文：Orca vs T3 Code vs Conductor — <a href="https://mira.pro/writing/zh/orca-vs-t3-code-vs-conductor" target="_blank" rel="noreferrer">mira.pro/writing/zh/orca-vs-t3-code-vs-conductor</a></li>
+        <li>Mira 官方对比文：多人协作编码智能体 — <a href="https://mira.pro/writing/zh/multiplayer-coding-agents" target="_blank" rel="noreferrer">mira.pro/writing/zh/multiplayer-coding-agents</a></li>
+        <li>Orca 仓库 — <a href="https://github.com/stablyai/orca" target="_blank" rel="noreferrer">github.com/stablyai/orca</a></li>
+        <li>Orca 用量请求 — <a href="https://github.com/stablyai/orca/blob/main/src/main/rate-limits/providers/claude/claude-oauth-usage-request.ts" target="_blank" rel="noreferrer">claude-oauth-usage-request.ts</a></li>
+        <li>Orca 凭据读取 — <a href="https://github.com/stablyai/orca/blob/main/src/main/rate-limits/providers/claude/claude-oauth-credentials.ts" target="_blank" rel="noreferrer">claude-oauth-credentials.ts</a></li>
+        <li>Orca 重置兑换 — <a href="https://github.com/stablyai/orca/blob/main/src/main/rate-limits/providers/claude/claude-reset-grant-client.ts" target="_blank" rel="noreferrer">claude-reset-grant-client.ts</a></li>
+        <li>Orca 用量追踪文档 — <a href="https://github.com/stablyai/orca/blob/main/docs/site/content/docs/agents/usage-tracking.mdx" target="_blank" rel="noreferrer">usage-tracking.mdx</a></li>
+        <li>T3 Code 仓库 — <a href="https://github.com/pingdotgg/t3code" target="_blank" rel="noreferrer">github.com/pingdotgg/t3code</a></li>
+        <li>T3 Code 重置兑换 — <a href="https://github.com/pingdotgg/t3code/blob/main/apps/server/src/provider/claudeResetCredits.ts" target="_blank" rel="noreferrer">claudeResetCredits.ts</a></li>
+        <li>heyyyy 创始人长文中文译文 — <a href="https://watcha.cn/" target="_blank" rel="noreferrer">watcha.cn</a></li>
+        <li>heyyyy 第三方数据 — <a href="https://www.woshipm.com/ai/6490542.html" target="_blank" rel="noreferrer">woshipm.com/ai/6490542.html</a></li>
+        <li>Situational Awareness 基金长信报道 — <a href="https://kingy.ai/blog/situational-awareness-q3-2026-letter/" target="_blank" rel="noreferrer">kingy.ai/blog/situational-awareness-q3-2026-letter</a></li>
+        <li>T3 Code 封号争议报道：36 氪 / 新浪财经转载「字母AI」文章（2026-11-03），转述 Theo 2026-03-24 的视频；本次未直接观看原视频</li>
+        <li>Vibe Island（第三方产品，Mira 对应功能官方名是「灵动岛」） — <a href="https://vibeisland.app/zh/" target="_blank" rel="noreferrer">vibeisland.app/zh</a></li>
+      </ul>
+    </section>
+
+    <footer class="footer">
+      <div>graph-paper · Mira / Orca / T3 Code 三方横评 · 核对日期 2026-12-08</div>
+      <div>价格、Stars、版本号均为该日期的时点数据</div>
+    </footer>
+
+  </div>
+</body>
+</html>
