@@ -12,8 +12,8 @@ version: 1.0.1
 
 输入：用户请求、可选既有卡片、来源提示、明确主题和交付授权。输出：到 `infocard-author` 或 `infocard-publish` 的最小运行状态。只有当前任务需要时，才读取 `infocard-core-contract/contracts/architecture.json`、`infocard-core-contract/references/` 或各旧 Skill 的 `references/`；历史经验不是默认入口。
 
-决策顺序：分类任务模式 → 保留既有身份 → 评估来源风险与内容结构 → 保留明确主题 → `infocard-author` → 最多两次视觉审查 → `infocard-publish`。
+决策顺序：分类任务模式 → 保留既有身份 → 评估来源风险与内容结构 → 保留明确主题 → `infocard-author` → 一次视觉审查（Critical/Major 修复一次后复审）→ `infocard-publish`。
 
 Router 不写 HTML/CSS、不做视觉修复、不发布。没有明确发布授权时仅能选择 `preview`。项目 Skill 不可用是终态 (`PROJECT_SKILL_UNAVAILABLE`)，不得泛化回退。
 
-视觉规则：Critical 始终阻断；Major 或 Minor 经过两次审查仍未通过时允许继续发布，但交付结果协议顶部必须先输出“需要人工审核”。成功是可交接的最小计划；blocked 和 failed 停止下游阶段。
+视觉规则：首次审查无 Critical/Major 即通过，Minor 记录在案；有 Critical/Major 时修复一次并复审，复审通过前阻断发布。复审仍有 Critical/Major 时向用户提供 TS 与 WG 预览，放行须用户明确接受并绑定当前 HTML hash 与已确认缺陷清单，最终状态是“用户接受”，不是视觉 PASS。视觉工具持续失败阻止发布。成功是可交接的最小计划；blocked 和 failed 停止下游阶段。

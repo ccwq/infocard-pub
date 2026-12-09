@@ -53,7 +53,7 @@ Completion criterion: all required local gates pass, _index.yaml and index.html 
 
 ## 4. Visual and public verification
 
-Consume the current visual disposition from the bundle. VISUAL_BLOCKED stops release. VISUAL_PASSED may proceed. VISUAL_PENDING may proceed only as PUBLISHED_PENDING_VISUAL with the exact infrastructure reason, mechanical responsive evidence, and follow-up state recorded.
+Consume the current visual disposition from the bundle. Only `VISUAL_PASSED` and `VISUAL_DEFECTS_USER_ACCEPTED` may proceed to release; the accepted state binds the current HTML hash and the confirmed defect list, and is recorded as user acceptance, never as a visual pass. `VISUAL_BLOCKED` stops release. `VISUAL_PENDING` — including when capture or analysis infrastructure fails after its retry budget — blocks release: report the exact infrastructure reason and evidence gap, and stop; it must not proceed as `PUBLISHED_PENDING_VISUAL` or any other published state. Legacy records containing `PUBLISHED_PENDING_VISUAL` are read-only compatibility evidence and never authorize a new release.
 
 Stage exactly the promoted card artifacts, declared assets, and generated index files; inspect the staged diff before creating the content commit. Push according to the repository's authorized Git workflow. If the remote advances, reconcile once in the authorized checkout, regenerate indexes, and rerun affected gates. A second integration failure is BLOCKED_AT_INTEGRATION.
 

@@ -1,12 +1,12 @@
 ---
 name: infocard-publish
-description: 唯一 Publish 执行入口：消费候选稿并执行预览或授权发布及其最多两次视觉审查。
+description: 唯一 Publish 执行入口：消费候选稿并执行预览或授权发布及视觉审查。
 version: 1.0.0
 ---
 
 # Infocard Publish
 
-只在已有 artifact 时触发。对每个 revision 最多执行两次视觉审查：Critical 一律 `blocked`；Major 或 Minor 在第二次仍存在时可继续，结果标记为 `needs_human_review`。
+只在已有 artifact 时触发。一次视觉审查轮次对同一 HTML 版本的所需视口和区域形成汇总结论；截图数和模型调用数不等于轮次数。首次审核无 Critical/Major 即完成本地视觉审核，Minor 记录在案，不单独触发修复。确认 Critical/Major 后修复一次并复审；复审仍有 Critical/Major 时停止本地修复迭代，向用户提供 TS 与 WG 预览，放行须用户明确接受并绑定当前 HTML hash 与已确认缺陷清单，最终状态是“用户接受”，不是 gate PASS。视觉工具持续失败阻止发布。HTML 变更后按当前版本重新取证。发布后关闭本次 TS/WG 预览；公网复核保留。修复预算或校验器与本规则冲突时停止并报告。
 
 模式：`preview` 只产生本地预览与 capture handoff；`direct` 在明确授权时 promotion、build、index/resource 检查和公网 URL smoke；`delegated` 只产出 handoff package，绝不自行发布。
 

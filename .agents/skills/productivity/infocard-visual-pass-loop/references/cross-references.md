@@ -5,7 +5,8 @@ This skill is the visual verification hard gate that complements (but does not e
 ## Companion SKILLs
 
 - `productivity/infocard-publish-sop` — authoritative orchestrator entry point. Treats this loop as **step 7 (visual disposition)** and as the **🚨 Visual verification HARD gate (2026-07-28)** clause.
-- `productivity/theme-visual-reference-workflow` — covers Puppeteer screenshotting of all available themes (used to compare rendered primary color against requested theme).
+- `productivity/visual-verification-gate` — the single authority for visual disposition; this loop is now a compatibility entry forwarding to it.
+- `productivity/theme-visual-reference-workflow` — historical companion (no longer present); theme comparison is owned by `infocard-theme-contract` and the gate's theme regression guard.
 - `content/infocard-creation-preview-standards` — preview standards referenced before the loop is run.
 - `content/infocard-mobile-verifier` — mobile-specific verification patterns referenced for the 720px screenshot pass.
 

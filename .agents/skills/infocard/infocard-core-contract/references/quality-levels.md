@@ -1,7 +1,7 @@
 ---
 kind: standards
 scope: all infocard quality reports
-trigger: infocard-quality-gate runs
+trigger: visual-verification-gate runs
 status: active
 updated: 2026-08-31
 replacement: null

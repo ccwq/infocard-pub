@@ -28,7 +28,7 @@ It does **not** perform visual judgment. Callers still run `vision_analyze` and 
 
 ## Light-route capture plan
 
-普通单卡默认消费 `scripts/lib/capture-plan.js` 生成的风险驱动计划：desktop/mobile 各捕获 `hero`、`body`、`footer`，并执行 geometry 检查。只有存在表格、代码块、sticky 元素或首轮疑似裁切时，才通过 `triggers` 增加定向区域；不默认扩展 tablet 或全页截图。
+普通单卡按 `scripts/lib/capture-plan.js`：desktop/mobile 各捕获 `hero` 和 `complex`，检查 geometry，并各生成一张带独立区域结论的拼图。风险触发时补充对应区域；light-route manifest 仍只列 `hero`、`complex`。不默认增加 tablet 或全页截图。
 
 ## Non-negotiable policy
 

@@ -218,4 +218,4 @@ Also check: `getComputedStyle(element).backgroundColor` returns `rgba(0,0,0,0)` 
 
 ## Deprecated compatibility entry
 
-此旧入口仅作兼容转发，替代入口为 `infocard-quality-gate`。可读性检查只产生结构化 issue，不得自行发布。
+此旧入口仅作兼容转发，替代入口为 `visual-verification-gate`（已退役的 `infocard-quality-gate` 不再是有效入口）。可读性检查只产生结构化 issue，不得自行发布。

@@ -18,7 +18,7 @@ version: 5.0.0
 ## 不变边界
 
 1. 使用项目主 checkout，保留并排除无关改动；不自动清理或创建替代仓库。
-2. Author 只写 `.docs` 候选；Publisher 按 manifest 提升声明文件。修稿只改唯一候选源，再重新提升，不双写。
+2. Author 只写 `.docs/<run-id>/<slug>/` 候选；Publisher 按 manifest 提升声明文件。修稿只改唯一候选源，再重新提升，不双写。
 3. 视觉证据绑定最终 HTML 与真实截图；未审查、失败、跳过均不等于通过。
 4. 校验失败修输入或使用项目已有兼容方式；不为单次任务修改公共校验规则。
 5. commit、push、外部发布遵守当前授权；只纳入明确范围，不使用 `git add -A` 或 force push。

@@ -531,5 +531,4 @@ out.append(c[last:]); c = ''.join(out)
 ## 关联 skill
 
 - `infocard-authoring-workflow` — 完整发布流程（worktree / meta.yaml / build / commit）
-- `browser-cdp-only-operations` — browser/CDP 操作边界
 - `infocard-visual-pass-loop` — 视觉验收循环

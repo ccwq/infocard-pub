@@ -25,12 +25,12 @@ In any of these cases: **do not push again yet**. Run this loop.
 
 ## The loop (non-negotiable)
 
-1. **Screenshot** the live URL or local preview (see `scripts/capture-infocard-screenshots.sh`).
+1. **Screenshot** the live URL or local preview. Route capture through the `web-capture` skill (desktop `pc` preset 1280×900, mobile `mobile` preset 390×844); the historical `scripts/capture-infocard-screenshots.sh` no longer exists.
 2. **`vision_analyze`** with a "list every defect as CRITICAL/MAJOR/MINOR" prompt.
 3. **Block** if any CRITICAL or MAJOR defect remains.
-4. **Fix** the HTML / CSS (most common fixes below).
+4. **Fix** the HTML / CSS (most common fixes below). One real repair round with fresh evidence, then re-review from step 1.
 5. **Re-screenshot**, re-analyze.
-6. **Promote to PUBLISHED only when 0 critical / 0 major on both desktop (1280×1800) and mobile (720×1600).**
+6. **Promote to PUBLISHED only when 0 critical / 0 major on both desktop and mobile.** If critical/major remain after the repair round, stop local iteration and enter the user preview/acceptance flow owned by `visual-verification-gate`; the accepted state is user acceptance bound to the current HTML hash and confirmed defects, never a visual pass.
 
 `HTTP 200` and `npm run build` success are NEVER sufficient evidence of completion.
 
@@ -44,9 +44,9 @@ In any of these cases: **do not push again yet**. Run this loop.
 | Theme not dominant | Wrong template cloned | Confirm `theme/<style>.html` matches the meta's `style:` field before cloning. |
 | Mobile overflow / illegible | No `@media (max-width: 720px)` rules | Add responsive rules to collapse grid columns to 1fr. |
 
-## Capture script
+## Capture
 
-See `scripts/capture-infocard-screenshots.sh` for the verified Chrome headless invocation. It follows `chrome-automation-safety`: per-run temporary profile, no broad process cleanup, and no default `--no-sandbox`. Always:
+Route all screenshot capture through the `web-capture` skill (runtime-provided `agent-browser` endpoint, device presets, geometry checks, PNG output). Follow `chrome-automation-safety`: per-run temporary profile, no broad process cleanup, and no default `--no-sandbox`. Always:
 - pick a free port (`4183`, `4184`, ...);
 - `curl -sI` to verify the preview before screenshotting;
 - bust cache with `?v=<n>` query on every retry.
@@ -57,8 +57,8 @@ When reporting completion, MUST include:
 
 ```
 Visual pass:
-- desktop 1280×1800: <count> screenshots, 0 critical, 0 major
-- mobile 720×1600: <count> screenshots, 0 critical, 0 major
+- desktop 1280×900 (web-capture `pc` preset): <count> screenshots, 0 critical, 0 major
+- mobile 390×844 (web-capture `mobile` preset): <count> screenshots, 0 critical, 0 major
 - commit: <hash>
 - cache-bust URL: <url>?cb=<hash>
 ```
@@ -69,7 +69,7 @@ Without this report, the card is `视觉未通过 — 待修复`, NOT `已发布
 
 A page identity check is necessary but not visual evidence. If URL/title/`readyState` and DOM checks succeed while `Page.captureScreenshot` times out, classify the run as `SCREENSHOT_TIMEOUT` / `VISUAL_PENDING` unless a readable screenshot is actually produced and reviewed. Do not upgrade HTTP 200, CSS/theme signatures, or `scrollWidth == clientWidth` into a visual pass.
 
-Before retrying, confirm the exact target identity and use one fresh owned target for a viewport capture; do not blindly repeat full-page captures. If the fallback capture path also times out or produces no verifiable PNG, retain the pending state and report the concrete infrastructure failure. A publication that proceeds under an approved infrastructure-only fallback must remain `PUBLISHED_PENDING_VISUAL`, never `PUBLISHED` with an implied visual pass.
+Before retrying, confirm the exact target identity and use one fresh owned target for a viewport capture; do not blindly repeat full-page captures. If the fallback capture path also times out or produces no verifiable PNG, retain `VISUAL_PENDING`, report the concrete infrastructure failure, and stop: a tool-failure state blocks release and never proceeds to publication. The legacy `PUBLISHED_PENDING_VISUAL` record state only describes past releases and never authorizes a new one.
 
 When using `live-server`, its configured port may already be occupied and the server may auto-select a different port. Read the actual serving URL from the server output, verify that URL with `curl`, and use the same port for browser review. Never review a stale page on the originally requested port.
 
@@ -80,4 +80,4 @@ When using `live-server`, its configured port may already be occupied and the se
 
 ## Deprecated compatibility entry
 
-此旧入口仅作兼容转发，替代入口为 `infocard-quality-gate#repair-loop`。同一失败类别最多自动修复两轮，每轮后必须回到统一质量门禁。
+此旧入口仅作兼容转发，视觉处置替代入口为 `visual-verification-gate`。修复预算与放行规则以该 gate 为准：首次发现 Critical/Major 修复一轮并复审；复审仍有缺陷时进入用户预览与接受流程，接受绑定当前 HTML hash 与已确认缺陷，是"用户接受"而不是视觉通过；工具持续失败保持 `VISUAL_PENDING` 并阻止发布。已废除的旧"每类最多自动修复两轮"规则不再作为有效发布规则。

@@ -466,4 +466,4 @@ disallowed = ['class=', 'id=', '<div', '<main', '<h1', '<h2', '<p>', '<b>', '<co
 
 ## Active theme adapter contract
 
-This package implements `infocard-theme-contract@1`; its active responsibility is visual identity only. The adapter registry declares suitability, tokens, typography, colors, borders, shadows, background, components, mobile exceptions, template and assets. Any earlier generic authoring, browser validation or publishing procedure is deprecated compatibility guidance; `infocard-card-authoring`, `infocard-quality-gate` and `infocard-publish-pipeline` own those decisions.
+This package implements `infocard-theme-contract@1`; its active responsibility is visual identity only. The adapter registry declares suitability, tokens, typography, colors, borders, shadows, background, components, mobile exceptions, template and assets. Any earlier generic authoring, browser validation or publishing procedure is deprecated compatibility guidance; `infocard-card-authoring`, `infocard-publish-pipeline` and `visual-verification-gate` own those decisions.
