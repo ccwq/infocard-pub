@@ -1,0 +1,911 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="darkblue">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ICM Architect：用文件夹和 Markdown 组织 Agent 工作流</title>
+  <style>
+    :root{
+      --bg:#0c1020;
+      --bg-2:#11162a;
+      --panel:#171c2b;
+      --panel-2:#0f1424;
+      --ink:#eef4ff;
+      --muted:#a8b7df;
+      --line:rgba(255,255,255,.12);
+      --cyan:#58c3ff;
+      --blue:#4a78ff;
+      --green:#2db36a;
+      --yellow:#f4c84c;
+      --purple:#8459ff;
+      --shadow:0 18px 42px rgba(0,0,0,.34);
+      --grid:rgba(88,195,255,.10);
+    }
+    *{box-sizing:border-box}
+    html,body{margin:0;padding:0;overflow-x:hidden}
+    body{
+      font-family:Inter,system-ui,-apple-system,"PingFang SC","Microsoft YaHei","Segoe UI",Arial,sans-serif;
+      color:var(--ink);
+      background:
+        linear-gradient(180deg, rgba(8,12,24,.96), rgba(8,12,24,.92)),
+        radial-gradient(circle at 18% 10%, rgba(88,195,255,.12) 0 10%, transparent 11%),
+        radial-gradient(circle at 86% 8%, rgba(132,89,255,.14) 0 9%, transparent 10%),
+        radial-gradient(circle at 72% 72%, rgba(45,179,106,.10) 0 13%, transparent 14%),
+        radial-gradient(circle at 18% 78%, rgba(244,200,76,.08) 0 11%, transparent 12%),
+        linear-gradient(180deg,#0b1020 0%,#10162a 46%,#0c1020 100%);
+    }
+    a{color:inherit;text-decoration:none}
+    .page{width:min(1180px,calc(100% - 20px));margin:0 auto;padding:56px 0 72px;position:relative}
+    .page::before{content:"";position:fixed;inset:0;pointer-events:none;background:
+      linear-gradient(to right, rgba(255,255,255,.04) 0, transparent 1px),
+      linear-gradient(to bottom, rgba(255,255,255,.03) 0, transparent 1px);
+      background-size:48px 48px;opacity:.26;mix-blend-mode:screen}
+    .hero-bar{height:14px;border-radius:999px;background:linear-gradient(90deg,var(--cyan),var(--blue),var(--purple));box-shadow:0 0 0 1px rgba(255,255,255,.08), 0 16px 30px rgba(74,120,255,.18);margin:0 0 16px}
+    .hero{display:grid;grid-template-columns:minmax(0,1.08fr) minmax(280px,.92fr);gap:14px;color:#fff;margin-bottom:14px}
+    .hero-copy{
+      min-width:0;
+      display:grid;
+      gap:10px;
+      align-content:start;
+      padding:12px 0 0;
+    }
+    .kicker-row{
+      display:flex;
+      justify-content:space-between;
+      align-items:flex-start;
+      gap:10px;
+      flex-wrap:wrap;
+    }
+    .kicker{
+      display:inline-flex;
+      align-items:center;
+      gap:8px;
+      width:fit-content;
+      padding:5px 10px;
+      border:1px solid rgba(255,255,255,.18);
+      background:rgba(255,255,255,.06);
+      backdrop-filter:blur(10px);
+      color:#fff;
+      font:900 11px/1.1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+      letter-spacing:.18em;
+      text-transform:uppercase;
+      border-radius:999px;
+    }
+    .source{
+      max-width:280px;
+      text-align:right;
+      font:800 11px/1.35 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+      color:#b8c8f5;
+      overflow-wrap:anywhere;
+    }
+    .title{
+      margin:0;
+      font-size:clamp(40px,7vw,88px);
+      line-height:.92;
+      letter-spacing:-.07em;
+      font-weight:950;
+    }
+    .subtitle{
+      margin:0;
+      max-width:980px;
+      font-size:clamp(15px,2vw,20px);
+      line-height:1.55;
+      color:#e8eefc;
+    }
+    .subcn{
+      margin:0;
+      max-width:980px;
+      font-size:clamp(13px,1.6vw,16px);
+      line-height:1.65;
+      color:#c5d2f7;
+    }
+    .pill-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:2px}
+    .pill{
+      display:inline-flex;
+      align-items:center;
+      min-height:30px;
+      padding:6px 10px;
+      border:1px solid rgba(255,255,255,.14);
+      background:rgba(255,255,255,.05);
+      border-radius:999px;
+      color:#fff;
+      font-size:12px;
+      font-weight:850;
+      letter-spacing:.01em;
+      box-shadow:inset 0 1px 0 rgba(255,255,255,.04);
+    }
+    .pill.cyan{border-color:rgba(88,195,255,.32);background:rgba(88,195,255,.12);color:#d8f4ff}
+    .pill.green{border-color:rgba(45,179,106,.32);background:rgba(45,179,106,.12);color:#ddffe8}
+    .pill.yellow{border-color:rgba(244,200,76,.35);background:rgba(244,200,76,.12);color:#fff0bf}
+    .pill.purple{border-color:rgba(132,89,255,.35);background:rgba(132,89,255,.12);color:#ede3ff}
+    .hero-note{
+      display:grid;
+      gap:8px;
+      border:1.5px solid rgba(255,255,255,.16);
+      background:linear-gradient(135deg,rgba(74,120,255,.23),rgba(88,195,255,.12) 45%,rgba(132,89,255,.18));
+      padding:14px 16px 12px;
+      border-radius:18px;
+      box-shadow:var(--shadow);
+    }
+    .hero-note strong{font-size:14px;line-height:1.35}
+    .hero-note p{margin:0;font-size:12.8px;line-height:1.66;color:#edf2ff}
+    .hero-visual{
+      min-width:0;
+      background:rgba(10,12,22,.5);
+      border:1.5px solid rgba(255,255,255,.12);
+      border-radius:22px;
+      box-shadow:var(--shadow);
+      padding:14px;
+      display:grid;
+      gap:12px;
+      align-content:start;
+    }
+    .visual-top{
+      display:flex;
+      justify-content:space-between;
+      align-items:flex-start;
+      gap:10px;
+    }
+    .orb{
+      width:66px;
+      height:66px;
+      border-radius:22px;
+      background:
+        radial-gradient(circle at 30% 28%, rgba(255,255,255,.36) 0 10%, transparent 11%),
+        linear-gradient(135deg,var(--cyan) 0%, var(--blue) 34%, var(--purple) 68%, var(--green) 100%);
+      box-shadow:0 10px 26px rgba(88,195,255,.24), inset 0 1px 0 rgba(255,255,255,.18);
+      display:grid;
+      place-items:center;
+      color:#fff;
+      font-size:26px;
+      font-weight:950;
+      letter-spacing:-.08em;
+    }
+    .visual-meta{display:grid;gap:4px;justify-items:end;text-align:right}
+    .visual-meta .big{font-size:15px;font-weight:900;letter-spacing:-.02em}
+    .visual-meta .small{font:800 11px/1.4 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:#b7c6f4;text-transform:uppercase;letter-spacing:.08em}
+    .visual-grid{
+      display:grid;
+      grid-template-columns:repeat(2,minmax(0,1fr));
+      gap:10px;
+    }
+    .mini-card{
+      min-width:0;
+      background:linear-gradient(180deg,rgba(255,255,255,.06),rgba(255,255,255,.03));
+      border:1.5px solid rgba(255,255,255,.09);
+      border-radius:16px;
+      padding:10px 10px 9px;
+      display:grid;
+      gap:8px;
+      box-shadow:0 12px 26px rgba(0,0,0,.2);
+    }
+    .mini-card .label{font-size:11px;font-weight:900;letter-spacing:.08em;text-transform:uppercase;color:#9fb0de}
+    .mini-card .value{font-size:14px;font-weight:900;line-height:1.18;color:#fff}
+    .mini-card .desc{font-size:11.5px;line-height:1.45;color:#c9d4f7}
+    .mini-icon{
+      width:36px;height:36px;border-radius:12px;display:grid;place-items:center;
+      background:linear-gradient(135deg,rgba(255,255,255,.12),rgba(255,255,255,.03));
+      border:1px solid rgba(255,255,255,.1);
+      color:#fff;
+      box-shadow:inset 0 1px 0 rgba(255,255,255,.08);
+    }
+    .mini-icon.cyan{color:var(--cyan)}
+    .mini-icon.green{color:var(--green)}
+    .mini-icon.yellow{color:var(--yellow)}
+    .mini-icon.purple{color:var(--purple)}
+    .mini-icon svg{width:19px;height:19px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+    .visual-strip{
+      height:12px;
+      border-radius:999px;
+      background:
+        linear-gradient(90deg,var(--cyan) 0%, #53a3ff 22%, var(--purple) 54%, var(--green) 80%, var(--yellow) 100%);
+      box-shadow:0 0 0 1px rgba(255,255,255,.08), 0 10px 24px rgba(88,195,255,.16);
+    }
+
+    .shell{
+      display:grid;
+      grid-template-columns:1fr 1.28fr .92fr;
+      gap:12px;
+      background:rgba(9,12,22,.42);
+      border:1.5px solid rgba(255,255,255,.1);
+      border-radius:22px;
+      box-shadow:var(--shadow);
+      padding:12px;
+      margin-bottom:14px;
+    }
+    .panel{
+      min-width:0;
+      background:linear-gradient(180deg,var(--panel) 0%, #141a29 100%);
+      border:1.5px solid rgba(255,255,255,.08);
+      border-radius:18px;
+      overflow:hidden;
+      box-shadow:0 12px 26px rgba(0,0,0,.18);
+      display:flex;
+      flex-direction:column;
+    }
+    .panel-head{
+      padding:10px 12px 9px;
+      border-bottom:1.5px solid rgba(255,255,255,.08);
+      display:flex;
+      justify-content:space-between;
+      align-items:center;
+      gap:10px;
+      background:linear-gradient(90deg,rgba(255,255,255,.05),rgba(255,255,255,.02));
+    }
+    .panel-head h3{
+      margin:0;
+      font-size:12px;
+      line-height:1.2;
+      letter-spacing:.12em;
+      text-transform:uppercase;
+      color:#fff;
+    }
+    .panel-head .badge{
+      display:inline-flex;
+      align-items:center;
+      gap:6px;
+      padding:5px 8px;
+      border-radius:999px;
+      border:1px solid rgba(255,255,255,.1);
+      background:rgba(255,255,255,.04);
+      color:#dfe8ff;
+      font:800 10.5px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+      text-transform:uppercase;
+      letter-spacing:.08em;
+      white-space:nowrap;
+    }
+    .panel-body{padding:12px;display:grid;gap:10px;color:#e8edf8}
+    .project{
+      border:1.5px solid rgba(255,255,255,.08);
+      background:linear-gradient(180deg,#1a2131,#171c2b);
+      padding:10px 11px;
+      border-radius:14px;
+      display:grid;
+      gap:4px;
+      min-width:0;
+    }
+    .project .name{font-size:13px;font-weight:900;color:#fff}
+    .project .path{font-size:11.5px;color:#9fb0de;overflow-wrap:anywhere}
+    .project .top{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+    .mini-dot{
+      width:10px;height:10px;border-radius:50%;margin-top:2px;
+      background:linear-gradient(135deg,var(--cyan),var(--purple));box-shadow:0 0 0 3px rgba(88,195,255,.12)
+    }
+    .statline{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:#d8e2ff;border:1px solid rgba(255,255,255,.08);background:#0f1424;border-radius:12px;padding:8px 10px}
+    .statline b{color:#fff}
+    .task{
+      border:1.5px solid rgba(255,255,255,.08);
+      background:linear-gradient(180deg,#1a2030,#151a28);
+      padding:10px 11px;
+      border-radius:14px;
+      display:grid;
+      gap:8px;
+    }
+    .task-top{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+    .task-name{font-size:13px;font-weight:900;color:#fff}
+    .status{
+      font-size:10.5px;font-weight:900;letter-spacing:.12em;text-transform:uppercase;
+      padding:4px 8px;border-radius:999px;
+      background:rgba(45,179,106,.14);
+      color:#7fe1a2;
+      border:1px solid rgba(45,179,106,.32)
+    }
+    .status.warn{background:rgba(244,200,76,.12);color:#ffe08a;border-color:rgba(244,200,76,.35)}
+    .task p{font-size:12px;line-height:1.55;color:#d9e2ff;margin:0}
+    .progress{height:10px;border-radius:999px;background:#101525;border:1px solid rgba(255,255,255,.08);overflow:hidden}
+    .progress > span{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,var(--cyan),var(--green))}
+    .task-meta{display:flex;flex-wrap:wrap;gap:8px;font-size:11px;color:#b6c5f2}
+    .chip{
+      display:inline-flex;align-items:center;gap:5px;
+      border:1px solid rgba(255,255,255,.1);
+      background:rgba(255,255,255,.04);
+      padding:4px 8px;border-radius:999px;
+    }
+    .status-list{display:grid;gap:8px}
+    .status-item{
+      display:flex;justify-content:space-between;gap:10px;align-items:center;
+      border:1px solid rgba(255,255,255,.08);
+      background:#0f1424;
+      padding:9px 10px;
+      border-radius:12px;
+      font-size:12px;
+      color:#d8e2ff;
+    }
+    .status-item .left{display:grid;gap:2px}
+    .status-item .small{font-size:10.5px;color:#9db0de;letter-spacing:.08em;text-transform:uppercase}
+    .term{
+      background:#0b1020;
+      border:1.5px solid rgba(255,255,255,.08);
+      border-radius:14px;
+      overflow:hidden;
+    }
+    .term-top{
+      display:flex;justify-content:space-between;gap:8px;align-items:center;
+      padding:9px 12px;
+      background:#111831;
+      border-bottom:1px solid rgba(255,255,255,.08);
+      color:#dfe8ff;
+      font-size:11px;
+    }
+    .term-body{
+      padding:12px;
+      font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+      color:#a8f59f;
+      font-size:12px;
+      line-height:1.7;
+      white-space:pre-wrap;
+    }
+    .term .url{color:#7ad9ff}
+    .stats{
+      background:#13192c;
+      border:1.5px solid rgba(255,255,255,.08);
+      border-radius:14px;
+      overflow:hidden;
+    }
+    .stats-top{
+      padding:9px 12px;
+      background:#171f35;
+      color:#fff;
+      border-bottom:1px solid rgba(255,255,255,.08);
+      font-size:11px;
+      font-weight:900;
+      letter-spacing:.12em;
+      text-transform:uppercase;
+    }
+    .stats-body{padding:12px;display:grid;gap:12px;color:#dce4ff}
+    .stat{display:grid;gap:6px}
+    .stat .label{display:flex;justify-content:space-between;gap:8px;font-size:12px}
+    .bar{height:10px;border-radius:999px;background:#0d1220;border:1px solid rgba(255,255,255,.08);overflow:hidden}
+    .bar > span{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,var(--blue),var(--purple))}
+    .feature-row{
+      margin-top:14px;
+      display:grid;
+      grid-template-columns:repeat(6,minmax(0,1fr));
+      gap:10px;
+    }
+    .feature{
+      background:#171c2b;
+      border:1.5px solid rgba(255,255,255,.08);
+      border-radius:16px;
+      padding:11px 9px;
+      color:#e8edf8;
+      text-align:center;
+      display:grid;
+      gap:7px;
+      min-width:0;
+    }
+    .icon{
+      width:28px;height:28px;margin:0 auto;border-radius:50%;
+      background:linear-gradient(180deg,rgba(255,255,255,.12),rgba(255,255,255,.04));
+      border:1px solid rgba(255,255,255,.09);
+      display:grid;place-items:center;
+      font-size:13px;
+      color:#fff;
+    }
+    .feature span{font-size:11px;line-height:1.35;font-weight:800}
+    .download-btn{
+      display:inline-flex;align-items:center;gap:12px;
+      background:linear-gradient(135deg,var(--purple),#6a4cff 54%, var(--blue));
+      color:#fff;border:0;border-radius:18px;
+      padding:16px 24px;
+      box-shadow:0 16px 36px rgba(132,89,255,.34);
+      font-weight:950;
+      letter-spacing:.02em;
+      font-size:18px;
+    }
+    .download-btn small{display:block;font-size:12px;font-weight:700;color:#e7dbff;letter-spacing:.02em}
+
+    .section{margin:18px 0;padding:18px 20px;border-radius:18px;border:1px solid rgba(255,255,255,.10);background:linear-gradient(180deg, rgba(20,28,52,.78), rgba(12,18,38,.82));box-shadow:0 14px 30px rgba(0,0,0,.34)}
+    .section-head{display:grid;grid-template-columns:64px 1fr;gap:14px;align-items:start;margin-bottom:14px}
+    .section-no{width:64px;height:64px;border-radius:16px;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:22px;color:#f4f9ff;background:linear-gradient(135deg,#3aa8ff,#4a78ff 60%,#8459ff);box-shadow:inset 0 0 0 1px rgba(255,255,255,.18),0 8px 18px rgba(74,120,255,.30)}
+    .section-no.b{background:linear-gradient(135deg,#8459ff,#4a78ff)}
+    .section-no.k{background:linear-gradient(135deg,#2db36a,#3aa8ff)}
+    .section-no.y{background:linear-gradient(135deg,#f4c84c,#8459ff)}
+    .section-meta .label{font-size:12px;color:#9fb0e0;letter-spacing:.08em;margin-bottom:4px}
+    .section-meta h2{margin:0 0 6px;font-size:24px;color:#f4f9ff}
+    .section-meta p{margin:0;color:#b8c4e8;font-size:13px}
+    .risk-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+    .grid-2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+    .grid-3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+    .matrix{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+    .card,.mini,.risk{padding:14px;border-radius:14px;border:1px solid rgba(255,255,255,.10);background:linear-gradient(180deg, rgba(255,255,255,.05), rgba(255,255,255,.02));box-shadow:0 8px 18px rgba(0,0,0,.24)}
+    .risk[data-accent="red"]{border-color:rgba(244,84,84,.36);background:linear-gradient(180deg, rgba(244,84,84,.14), rgba(255,255,255,.02))}
+    .risk[data-accent="blue"]{border-color:rgba(88,195,255,.36);background:linear-gradient(180deg, rgba(74,120,255,.16), rgba(255,255,255,.02))}
+    .risk[data-accent="dark"]{border-color:rgba(132,89,255,.36);background:linear-gradient(180deg, rgba(132,89,255,.16), rgba(255,255,255,.02))}
+    .risk[data-accent="yellow"]{border-color:rgba(244,200,76,.4);background:linear-gradient(180deg, rgba(244,200,76,.12), rgba(255,255,255,.02))}
+    .card h3,.risk h4,.mini h4{margin:6px 0 8px;font-size:16px;color:#f4f9ff}
+    .card p,.risk p,.mini p{margin:0;font-size:12.8px;line-height:1.7;color:#c9d4f7}
+    .tagrow{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+    .tag{font-size:11px;padding:3px 8px;border-radius:999px;border:1px solid rgba(255,255,255,.18);color:#cfd9f5;background:rgba(255,255,255,.05)}
+    .tag.red{border-color:rgba(244,84,84,.45);color:#ffd1d1;background:rgba(244,84,84,.12)}
+    .tag.blue{border-color:rgba(88,195,255,.45);color:#d8f4ff;background:rgba(88,195,255,.12)}
+    .tag.dark{border-color:rgba(132,89,255,.45);color:#ede3ff;background:rgba(132,89,255,.14)}
+    .tag.yellow{border-color:rgba(244,200,76,.5);color:#fff0bf;background:rgba(244,200,76,.12)}
+    .lead{font-size:11px;letter-spacing:.08em;color:#9fb0e0;margin-bottom:4px}
+    .lead.red{color:#ffd1d1}.lead.blue{color:#d8f4ff}.lead.dark{color:#ede3ff}.lead.yellow{color:#fff0bf}
+    .rule{height:1px;background:linear-gradient(90deg, transparent, rgba(255,255,255,.18), transparent);margin:18px 0}
+    .source-note{margin:0;color:#9fb0e0;font-size:12px;line-height:1.7}
+    .source-note a{text-decoration:underline;text-underline-offset:3px;color:#7ad9ff}
+    .flow{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+    .flow-item{padding:10px;border-radius:12px;border:1px solid rgba(255,255,255,.10);background:rgba(255,255,255,.04)}
+    .flow-item .t{font-weight:700;color:#f4f9ff;font-size:13px}
+    .flow-item .c{color:#9fb0e0;font-size:12px;margin-top:2px;line-height:1.6}
+    .flow-item.red{border-color:rgba(244,84,84,.4);background:rgba(244,84,84,.10)}
+    .flow-item.blue{border-color:rgba(88,195,255,.4);background:rgba(88,195,255,.10)}
+    .flow-item.dark{border-color:rgba(132,89,255,.4);background:rgba(132,89,255,.10)}
+    .flow-item.green{border-color:rgba(45,179,106,.4);background:rgba(45,179,106,.10)}
+
+    .table-wrap{overflow-x:auto;border:1px solid rgba(255,255,255,.10);border-radius:14px;background:#0d1220;margin:10px 0}
+    .table-wrap table{width:100%;border-collapse:collapse;font-size:12.8px;color:#dfe8ff}
+    .table-wrap th{background:#131a2d;color:#fff;font-size:12px;letter-spacing:.06em;text-align:left;padding:10px 12px;border-bottom:1px solid rgba(255,255,255,.12);white-space:nowrap}
+    .table-wrap td{padding:10px 12px;border-bottom:1px solid rgba(255,255,255,.07);vertical-align:top;line-height:1.65}
+    .table-wrap tr:last-child td{border-bottom:none}
+    .table-wrap .rec{color:#7fe1a2;font-weight:800;white-space:nowrap}
+    .codeblock-wrap{display:grid;gap:8px;margin:10px 0}
+    .code-cap{font-size:11px;letter-spacing:.08em;color:#9fb0e0;text-transform:uppercase}
+    pre.codeblock{margin:0;padding:14px;overflow-x:auto;background:#0b1020;border:1px solid rgba(255,255,255,.10);border-radius:14px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:#dbe5ff;font-size:12.5px;line-height:1.75;white-space:pre}
+    pre.codeblock .cm{color:#7e93c4}
+    pre.codeblock .hl{color:#7ad9ff}
+    .step-list{display:grid;gap:10px}
+    .step{display:grid;grid-template-columns:36px 1fr;gap:12px;align-items:start;border:1px solid rgba(255,255,255,.10);background:rgba(255,255,255,.04);border-radius:12px;padding:11px 13px}
+    .step .n{width:36px;height:36px;border-radius:11px;display:grid;place-items:center;font-weight:900;color:#fff;background:linear-gradient(135deg,#3aa8ff,#8459ff)}
+    .step .t{font-weight:800;color:#f4f9ff;font-size:13.5px}
+    .step .c{color:#b8c4e8;font-size:12.5px;line-height:1.7;margin-top:3px}
+    .step .c a{text-decoration:underline;text-underline-offset:3px;color:#7ad9ff}
+
+    @media (max-width:1080px){
+      .hero,.shell{grid-template-columns:1fr}
+      .feature-row{grid-template-columns:repeat(3,minmax(0,1fr))}
+      .risk-grid,.grid-3,.matrix{grid-template-columns:repeat(2,minmax(0,1fr))}
+    }
+    @media (max-width:720px){
+      .page{width:min(100% - 16px,1180px);padding:10px 0 58px}
+      .hero{gap:12px}
+      .title{font-size:clamp(34px,13vw,54px)}
+      .subtitle{font-size:14px}
+      .subcn{font-size:13px}
+      .shell{padding:10px;gap:10px}
+      .feature-row{grid-template-columns:repeat(2,minmax(0,1fr))}
+      .visual-grid{grid-template-columns:1fr}
+      .source{text-align:left;max-width:none}
+      .visual-top{flex-direction:column;align-items:flex-start}
+      .visual-meta{text-align:left;justify-items:start}
+      .section{padding:14px 12px;margin:14px 0}
+      .section-head{grid-template-columns:52px 1fr;gap:10px;padding-left:6px;margin-bottom:12px}
+      .section-no{width:52px;height:52px;font-size:19px;border-radius:13px}
+      .section-meta h2{font-size:19px}
+      .risk-grid,.grid-2,.grid-3,.matrix,.flow,.step-list{grid-template-columns:1fr}
+      .step{grid-template-columns:30px 1fr;gap:10px}
+      .step .n{width:30px;height:30px;font-size:14px;border-radius:9px}
+      pre.codeblock{font-size:.76rem;padding:11px;line-height:1.7}
+      .table-wrap{font-size:12px;border-radius:12px}
+      .table-wrap table{font-size:12px}
+      .table-wrap th,.table-wrap td{padding:8px 9px}
+      .card p,.risk p,.mini p{font-size:12.5px}
+      .download-btn{width:100%;justify-content:center;text-align:center;font-size:16px;padding:14px 16px;border-radius:16px}
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <div class="hero-bar"></div>
+    <section class="hero">
+      <div class="hero-copy">
+        <div class="kicker-row">
+          <div class="kicker">AGENT SKILLS · FOLDER WORKFLOW · ICM</div>
+          <div class="source">来源：箐墨 公众号文章 ＋ RinDig/icm-architect README / SKILL</div>
+        </div>
+        <h1 class="title">ICM Architect</h1>
+        <p class="subtitle">Interpretable Context Methodology, packaged as an Agent Skill</p>
+        <p class="subcn">一句话结论：ICM Architect 不是模型也不是运行时，而是一个 Agent Skill——用编号阶段文件夹定顺序、用层级定上下文范围、用 Markdown 文件存状态、用检查文件当阶段门，让一个 Agent 按顺序执行、按检查点验收，多数任务因此不需要多智能体框架。</p>
+        <div class="pill-row">
+          <span class="pill cyan">Folder Workflow</span>
+          <span class="pill green">Agent Skill</span>
+          <span class="pill yellow">Context Engineering</span>
+          <span class="pill purple">MIT License</span>
+        </div>
+        <div class="hero-note">
+          <strong>它解决的问题：Agent 干长活时，上下文和状态没有地方放</strong>
+          <p>公众号文章的判断是：把工作过程拆成文件夹里的阶段，状态写在磁盘上而不是堆在对话里，Agent 每一步只读该读的文件。仓库 README 已注明 ICM 全称 Interpretable Context Methodology，方法论出自 Van Clief &amp; McDermott（arXiv:2603.16021）。</p>
+          <p>阅读分流：读到这里的快速读者已经拿到了完整判断和 repo 快照，可以直接按第 06 节的五步上手去做；继续往下读会新增证据和机制，包括五个机制映射、真实目录树与阶段约定、L0–L4 上下文与 token 边界、出错阶段的恢复流程、选型对比表，以及五条真实失败模式。</p>
+        </div>
+      </div>
+
+      <aside class="hero-visual">
+        <div class="visual-top">
+          <div class="orb">IC</div>
+          <div class="visual-meta">
+            <div class="big">Skill, not a runtime</div>
+            <div class="small">sequence / shelf / catalog</div>
+          </div>
+        </div>
+        <div class="visual-grid">
+          <article class="mini-card">
+            <div class="mini-icon cyan" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="M4 6.5h16v11H4z"></path><path d="M4 10h16"></path><path d="M7 14h4"></path></svg>
+            </div>
+            <div class="label">Mode 1</div>
+            <div class="value">Build</div>
+            <div class="desc">从一个被描述的过程提取结构，搭出工作区骨架。</div>
+          </article>
+          <article class="mini-card">
+            <div class="mini-icon purple" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="M4 6h16v12H4z"></path><path d="M8 10h8"></path><path d="M8 14h5"></path></svg>
+            </div>
+            <div class="label">Mode 2</div>
+            <div class="value">Restructure</div>
+            <div class="desc">把已有目录、仓库或笔记库清点、分类、迁移进 ICM。</div>
+          </article>
+          <article class="mini-card">
+            <div class="mini-icon yellow" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="M12 3v18"></path><path d="M6 9l6-6 6 6"></path><path d="M6 15l6 6 6-6"></path></svg>
+            </div>
+            <div class="label">Primitives</div>
+            <div class="value">sequence · shelf · catalog</div>
+            <div class="desc">SKILL.md 已核实的三个原语：顺序、架位、目录。</div>
+          </article>
+          <article class="mini-card">
+            <div class="mini-icon green" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="M4 19h16"></path><path d="M6 15l3-4 3 2 4-6 2 2"></path></svg>
+            </div>
+            <div class="label">Checks</div>
+            <div class="value">stage check ＋ walk test</div>
+            <div class="desc">阶段检查文件带 pass/fail；walk test 验收冷启动。</div>
+          </article>
+        </div>
+        <div class="visual-strip"></div>
+      </aside>
+    </section>
+
+    <section class="shell">
+      <aside class="panel">
+        <div class="panel-head"><h3>Repo Snapshot</h3><span class="badge">2026-12-09</span></div>
+        <div class="panel-body">
+          <div class="project">
+            <div class="top"><div><div class="name">RinDig/icm-architect</div><div class="path">github.com/RinDig/icm-architect</div></div><div class="mini-dot"></div></div>
+          </div>
+          <div class="statline"><span>Stars</span><b>10,367（截至 2026-12-09 快照）</b></div>
+          <div class="statline"><span>Forks</span><b>986</b></div>
+          <div class="statline"><span>Open issues</span><b>31</b></div>
+          <div class="statline"><span>License / 语言</span><b>MIT / Python</b></div>
+          <div class="statline"><span>建库时间</span><b>2026-07-18</b></div>
+          <p class="source-note">星标数为 GitHub 抓取时的快照数据，时效性强；「一天涨 1,709 Star」是公众号文章标题的说法，本卡不重复为它背书。</p>
+        </div>
+      </aside>
+
+      <section class="panel" style="background:transparent;border:none;box-shadow:none;display:grid;grid-template-rows:auto auto;gap:12px;padding:0">
+        <div class="panel">
+          <div class="panel-head"><h3>Two Modes</h3><span class="badge">README Verified</span></div>
+          <div class="panel-body" style="grid-template-columns:repeat(2,minmax(0,1fr));display:grid;gap:10px">
+            <article class="task">
+              <div class="task-top"><div><div class="task-name">Build 模式</div><div style="font-size:11px;color:#9db0de">新过程入 ICM</div></div><div class="status">Scaffold</div></div>
+              <div class="progress"><span style="width:100%"></span></div>
+              <p>输入一段对过程的描述，提取出阶段结构，生成带编号的阶段文件夹、AGENTS.md 入口和各阶段 CONTEXT.md 契约。</p>
+              <div class="task-meta"><span class="chip">阶段拆分</span><span class="chip">契约生成</span></div>
+            </article>
+            <article class="task">
+              <div class="task-top"><div><div class="task-name">Restructure 模式</div><div style="font-size:11px;color:#9db0de">存量目录改造</div></div><div class="status warn">6 Steps</div></div>
+              <div class="progress"><span style="width:45%"></span></div>
+              <p>六步固定流程：清点、分类、审计引用、提出迁移方案、经批准后执行、最后验证。未经批准不动原目录。</p>
+              <div class="task-meta"><span class="chip">先审计</span><span class="chip">批准后执行</span></div>
+            </article>
+          </div>
+        </div>
+
+        <div class="term">
+          <div class="term-top"><span>AGENTS.md（入口示例）</span><span>plain markdown</span></div>
+          <div class="term-body">project-workspace/
+├── AGENTS.md            <span class="url"># 入口：Agent 从这里开始</span>
+├── CONTEXT.md           <span class="url"># 契约：目标、边界、验收</span>
+└── stages/
+    ├── 01_research/     → CONTEXT.md ＋ output/
+    ├── 02_implementation/ → CONTEXT.md ＋ output/
+    ├── 03_verification/ → CONTEXT.md ＋ output/
+    └── 04_delivery/     → CONTEXT.md ＋ output/
+
+[check] 01_research: pass
+[check] 02_implementation: pending</div>
+        </div>
+      </section>
+
+      <aside class="panel">
+        <div class="panel-head"><h3>Stage Status</h3><span class="badge">On Disk</span></div>
+        <div class="panel-body">
+          <div class="status-list">
+            <div class="status-item"><div class="left"><span class="small">STAGE 01</span><strong>需求 · check: pass</strong></div><span>✓</span></div>
+            <div class="status-item"><div class="left"><span class="small">STAGE 02</span><strong>实现 · check: running</strong></div><span>▶</span></div>
+            <div class="status-item"><div class="left"><span class="small">STAGE 03</span><strong>测试验证 · check: pending</strong></div><span>⏳</span></div>
+            <div class="status-item"><div class="left"><span class="small">STAGE 04</span><strong>交付 · 未开始</strong></div><span>—</span></div>
+          </div>
+
+          <div class="stats">
+            <div class="stats-top">Context Load · 论文示例（非受控对比）</div>
+            <div class="stats-body">
+              <div class="stat"><div class="label"><span>单阶段上下文</span><strong>2,000–8,000 tokens</strong></div><div class="bar"><span style="width:18%"></span></div></div>
+              <div class="stat"><div class="label"><span>全部材料一次加载</span><strong>＞40,000 tokens</strong></div><div class="bar"><span style="width:100%"></span></div></div>
+              <p class="source-note" style="margin:0">公众号文章引用的论文示例数字，文章同时明确：这不是同一任务的受控对比，实际节省取决于是否要反复携带同样的材料和上下文历史。</p>
+            </div>
+          </div>
+        </div>
+      </aside>
+    </section>
+
+    <section class="feature-row">
+      <div class="feature"><div class="icon" aria-hidden="true">№</div><span>编号＝顺序</span></div>
+      <div class="feature"><div class="icon" aria-hidden="true">⌗</div><span>层级＝范围</span></div>
+      <div class="feature"><div class="icon" aria-hidden="true">M↓</div><span>Markdown＝状态</span></div>
+      <div class="feature"><div class="icon" aria-hidden="true">✓</div><span>check＝阶段门</span></div>
+      <div class="feature"><div class="icon" aria-hidden="true">⇢</div><span>walk test＝冷启动验收</span></div>
+      <div class="feature"><div class="icon" aria-hidden="true">⑂</div><span>Git＝可审计交接</span></div>
+    </section>
+
+    <section class="section">
+      <div class="section-head">
+        <div class="section-no">01</div>
+        <div class="section-meta">
+          <div class="label">Mechanism · 机制</div>
+          <h2>五个映射：文件夹的哪一部分对应哪件事</h2>
+          <p>公众号文章给出的机制解读，与仓库 SKILL.md 里的不变量逐条对得上。</p>
+        </div>
+      </div>
+      <div class="grid-3">
+        <div class="card">
+          <div class="tagrow"><span class="tag blue">SKILL.md 已核实</span></div>
+          <h3>编号＝顺序</h3>
+          <p>stages/01_research、02_implementation 这样的编号文件夹把执行顺序写进目录名。SKILL.md 的不变量包括「numbered sequence」和「one folder one job」：一个文件夹只干一件事，顺序由编号而非模型即兴判断决定。</p>
+        </div>
+        <div class="card">
+          <div class="tagrow"><span class="tag blue">SKILL.md 已核实</span></div>
+          <h3>层级＝上下文范围</h3>
+          <p>目录嵌套决定每一步能看到什么：SKILL.md 要求「load only what the step needs」。当前阶段只读自己的 CONTEXT.md、上游产出和长期规则，不必把整个仓库塞进上下文。</p>
+        </div>
+        <div class="card">
+          <div class="tagrow"><span class="tag blue">SKILL.md 已核实</span></div>
+          <h3>Markdown＝状态</h3>
+          <p>不变量「status on disk」：进展写在磁盘文件里，不在对话记忆里。全部用纯文本（plain text / linkable / queryable），任何能读文件的客户端都能接手。</p>
+        </div>
+        <div class="card">
+          <div class="tagrow"><span class="tag blue">SKILL.md 已核实</span></div>
+          <h3>check＝阶段门</h3>
+          <p>不变量「every step ends at a check」：每个阶段以检查文件结束，检查结果带 pass/fail。不过关就不进下一阶段，失败原因落在文件里。</p>
+        </div>
+        <div class="card">
+          <div class="tagrow"><span class="tag blue">SKILL.md 已核实</span></div>
+          <h3>walk test＝冷启动验收</h3>
+          <p>用一个没有任何对话历史的冷 Agent 打开工作区，验证六件事：能否靠文件自我定位、契约是否完整、状态是否可读、链接是否有效、token 范围是否守住、被破坏的不变量是否有解释。</p>
+        </div>
+        <div class="card">
+          <div class="tagrow"><span class="tag blue">SKILL.md 已核实</span></div>
+          <h3>工厂与产品分离</h3>
+          <p>不变量「factory vs product」：生成工作区的规则和产出的内容分开存放；「instantiate by copying」表示新任务直接复制模板实例化，可选的标准库 Python 脚本负责链接检查、可视化和索引。</p>
+        </div>
+      </div>
+      <div class="rule"></div>
+      <p class="source-note">仓库 README 把这套方法论归到 Van Clief &amp; McDermott 的 Interpretable Context Methodology，并给出论文链接 <a href="https://arxiv.org/abs/2603.16021">arXiv:2603.16021</a>；工作区就是普通文件夹和 Markdown，AGENTS.md 是唯一入口。</p>
+    </section>
+
+    <section class="section">
+      <div class="section-head">
+        <div class="section-no b">02</div>
+        <div class="section-meta">
+          <div class="label">Example · 目录树与阶段约定</div>
+          <h2>一个真实工作区长什么样</h2>
+          <p>公众号文章的编辑类示例工作区，目录树与文章一致；阶段约定以其中「实现」阶段为例。</p>
+        </div>
+      </div>
+      <div class="codeblock-wrap">
+        <div class="code-cap">公众号文章示例：编辑类工作区（stages/01_research 至 04_review，每阶段含 CONTEXT.md 与 output/）</div>
+        <pre class="codeblock">editorial-workspace/
+├── AGENTS.md                      <span class="cm"># 入口：任务从这一份文件开始读</span>
+├── CONTEXT.md                     <span class="cm"># 任务契约：目标、边界、验收标准</span>
+├── _config/
+│   └── editorial-rules.md         <span class="cm"># L3 长期规则：跨任务复用的编辑规范</span>
+└── stages/
+    ├── 01_research/               <span class="cm"># 调研</span>
+    │   ├── CONTEXT.md             <span class="cm"># 本阶段契约：输入什么、产出什么</span>
+    │   └── output/                <span class="cm"># 本阶段产物，下游阶段只读这里</span>
+    ├── 02_implementation/         <span class="cm"># 撰写/实现</span>
+    │   ├── CONTEXT.md
+    │   └── output/
+    ├── 03_review/                 <span class="cm"># 审校</span>
+    │   ├── CONTEXT.md
+    │   ├── output/
+    │   └── check_03.md            <span class="cm"># 阶段门：结论 pass / fail ＋ 失败原因</span>
+    └── 04_review/                 <span class="cm"># 终审与定稿</span>
+        ├── CONTEXT.md
+        └── output/</pre>
+      </div>
+      <p class="source-note">公众号文章还给了软件开发版本的同构映射：01 需求、02 实现、03 测试/验证、04 交付；同一个 Agent 可以在不同阶段承担不同角色，阶段之间的交接状态就落在文件里。</p>
+      <div class="rule"></div>
+      <div class="codeblock-wrap">
+        <div class="code-cap">阶段约定示例：02_implementation 的输入 / 执行 / 输出 / 检查</div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>约定项</th><th>内容</th><th>落在哪个文件</th></tr></thead>
+            <tbody>
+              <tr><td>输入</td><td>上一阶段 output/ 的调研产物 ＋ 本阶段 CONTEXT.md 契约 ＋ _config 长期规则</td><td>只读这三处，不翻全库</td></tr>
+              <tr><td>执行</td><td>按契约完成撰写/实现，过程决策写在阶段目录内</td><td>stages/02_implementation/</td></tr>
+              <tr><td>输出</td><td>产物一律落到本阶段 output/，下游只认这个目录</td><td>output/</td></tr>
+              <tr><td>检查</td><td>阶段结束时跑 check，结论写 pass/fail，fail 必须写原因</td><td>check 文件（pass/fail）</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="section-head">
+        <div class="section-no k">03</div>
+        <div class="section-meta">
+          <div class="label">Context Layers · 五层上下文</div>
+          <h2>L0–L4：每层放什么，每层多大</h2>
+          <p>分层是「load only what the step needs」这条不变量的具体实现。</p>
+        </div>
+      </div>
+      <div class="step-list">
+        <div class="step"><div class="n">L0</div><div><div class="t">入口层：AGENTS.md</div><div class="c">冷启动第一步读的文件。SKILL.md 要求它「small stable」：足够小、长期稳定，Agent 靠它知道接下来读什么。</div></div></div>
+        <div class="step"><div class="n">L1</div><div><div class="t">路由层：阶段索引</div><div class="c">告诉 Agent 当前任务在哪个阶段、上下游是谁。编号目录本身就是路由表，不需要额外解析。</div></div></div>
+        <div class="step"><div class="n">L2</div><div><div class="t">契约层：CONTEXT.md</div><div class="c">每阶段一份：本阶段目标、边界、验收标准。契约弱（写得含糊）是后面失败模式的来源之一。</div></div></div>
+        <div class="step"><div class="n">L3</div><div><div class="t">长期规则层：_config/</div><div class="c">跨任务复用的规范（如 editorial-rules.md），只被需要它的阶段加载，不随对话漂移。</div></div></div>
+        <div class="step"><div class="n">L4</div><div><div class="t">当次材料层：per-run material</div><div class="c">这次任务特有的资料。只有当前阶段需要的那部分进入上下文，其余留在磁盘。</div></div></div>
+      </div>
+      <div class="rule"></div>
+      <div class="grid-2">
+        <div class="risk" data-accent="blue">
+          <div class="lead blue">数字与出处</div>
+          <h4>token 区间的准确边界</h4>
+          <p>公众号文章称：论文示例中单阶段上下文为 2,000–8,000 tokens，而把全部材料一次加载会超过 40,000 tokens。文章同时明确声明这不是同一任务的受控对比；节省幅度取决于任务是否要反复携带同样的材料和上下文历史。这两个数字是示例量级，不是基准测试结论。</p>
+        </div>
+        <div class="risk" data-accent="dark">
+          <div class="lead dark">已核实的能力边界</div>
+          <h4>文件能审计什么、不能审计什么</h4>
+          <p>公众号文章指出：文件加 Git 帮助阶段交接和事后审计，但文件状态不等于模型内部推理——磁盘上的结论是产物，推理过程仍然不可见，所以每一步的输出仍需验证。工作区默认也没有权限边界。</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="section-head">
+        <div class="section-no b">04</div>
+        <div class="section-meta">
+          <div class="label">Recovery · 恢复路径</div>
+          <h2>从出错的阶段恢复，而不是从头再来</h2>
+          <p>公众号文章称：修正可以从受影响的阶段重启，不必重新生成全部内容。</p>
+        </div>
+      </div>
+      <div class="flow">
+        <div class="flow-item blue"><div class="t">1. 定位失败阶段</div><div class="c">读 check 文件的 fail 结论和失败原因，确定是哪一个阶段没过关。</div></div>
+        <div class="flow-item blue"><div class="t">2. 只读该阶段的输入</div><div class="c">该阶段 CONTEXT.md ＋ 上游 output/ ＋ 长期规则；失败现场就在这几个文件里。</div></div>
+        <div class="flow-item green"><div class="t">3. 重跑受影响阶段</div><div class="c">修正后重跑该阶段的 check；上游已 pass 的阶段不动，产物不重新生成。</div></div>
+        <div class="flow-item green"><div class="t">4. 提交 Git，保留审计链</div><div class="c">阶段产物逐次提交，交接与事后审计都有据可查；但记住：文件不暴露模型推理，产物本身仍要验证。</div></div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="section-head">
+        <div class="section-no">05</div>
+        <div class="section-meta">
+          <div class="label">Decision · 选型对比</div>
+          <h2>ICM / 多智能体框架 / 脚本程序：按任务形态选</h2>
+          <p>公众号文章的结论：不是每个任务都需要更多 Agent；并行或独立审查是真实需求时才上多 Agent。</p>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>任务形态</th><th>推荐方案</th><th>判断依据</th></tr></thead>
+          <tbody>
+            <tr><td>固定顺序流程（阶段有依赖、可检查、可复用）</td><td class="rec">ICM 文件夹工作流</td><td>编号定顺序、check 当阶段门、状态落盘；一个 Agent 顺序执行即可，不需要额外的编排进程。</td></tr>
+            <tr><td>并行独立审查（多条意见必须互不污染）</td><td class="rec">多智能体框架</td><td>各审查者需要独立上下文和真正并行；文件共享工作区反而会互相影响。</td></tr>
+            <tr><td>高并发路由（大量请求实时分发）</td><td class="rec">多智能体框架</td><td>公众号文章明确：实时协作、高并发、复杂分支、严格权限隔离仍需要专门的编排框架。</td></tr>
+            <tr><td>确定性校验（规则固定、无需模型判断）</td><td class="rec">脚本程序</td><td>能写死的检查不必消耗模型调用；ICM 仓库自带的也只是一组标准库 Python 脚本。</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="source-note">文章的原话结论：一个 Agent、若干文件、必要的脚本，只有当并行或独立审查是真实需求时才增加 Agent。</p>
+    </section>
+
+    <section class="section">
+      <div class="section-head">
+        <div class="section-no y">06</div>
+        <div class="section-meta">
+          <div class="label">Boundaries &amp; Action · 边界与行动</div>
+          <h2>适用条件、失败模式与五步上手</h2>
+          <p>先确认自己的任务在适用范围内，再按顺序动手。</p>
+        </div>
+      </div>
+      <div class="grid-2">
+        <div class="risk" data-accent="blue">
+          <div class="lead blue">适用（公众号文章称）</div>
+          <h4>ICM 适合什么</h4>
+          <p>顺序执行、有检查点、可重复、依赖关系清晰的工作：内容生产流水线、分阶段的开发任务、资料整理与知识库重构。工作区是纯文件夹加 Markdown，能读文件的客户端就能接手。</p>
+        </div>
+        <div class="risk" data-accent="red">
+          <div class="lead red">不适用（公众号文章称）</div>
+          <h4>什么仍该用专门框架</h4>
+          <p>实时协作、高并发、复杂分支、严格权限隔离的任务。另外 SKILL.md 的表述很克制：只宣称支持能读这种格式的 Agent Skills 客户端，不做「万能兼容」的承诺。</p>
+        </div>
+      </div>
+      <div class="rule"></div>
+      <div class="code-cap">已知失败模式（来自公众号文章与仓库材料的真实边界，非推测）</div>
+      <div class="risk-grid" style="margin-top:10px">
+        <div class="risk" data-accent="red">
+          <div class="lead red">失败模式 1</div>
+          <h4>目录编号不会自己执行任务</h4>
+          <p>建好 01–04 文件夹不等于流程存在。编号只是约定，执行仍然要靠 Agent 按契约推进——空架子是最常见的假完成。</p>
+        </div>
+        <div class="risk" data-accent="red">
+          <div class="lead red">失败模式 2</div>
+          <h4>契约弱导致歧义</h4>
+          <p>CONTEXT.md 写得含糊，下游阶段就只能猜。契约层（L2）是整套方法的关键文件，含糊的契约等于没有门。</p>
+        </div>
+        <div class="risk" data-accent="yellow">
+          <div class="lead yellow">失败模式 3</div>
+          <h4>默认没有权限边界</h4>
+          <p>普通文件夹工作流默认不隔离权限；需要严格权限隔离的场景，这套方法本身不提供，得靠外部机制。</p>
+        </div>
+        <div class="risk" data-accent="yellow">
+          <div class="lead yellow">失败模式 4</div>
+          <h4>文件状态不是推理轨迹</h4>
+          <p>磁盘上的文件记录的是产物和结论，不是模型的推理过程。审计能看见「做了什么」，看不见「为什么这么做」，输出仍需独立验证。</p>
+        </div>
+        <div class="risk" data-accent="dark">
+          <div class="lead dark">失败模式 5</div>
+          <h4>同一工作区跨模型结果不等</h4>
+          <p>不同模型或工具读同一套文件，执行质量并不等价。工作区保证的是结构和状态一致，不保证输出一致。</p>
+        </div>
+        <div class="risk" data-accent="blue">
+          <div class="lead blue">对应的验证方式</div>
+          <h4>两类检查都用上</h4>
+          <p>阶段门：每个 check 文件必须给出 pass/fail 和失败原因；整体验收：walk test 用冷 Agent 检查自我定位、契约、状态、链接、token 范围和不变量解释六项。</p>
+        </div>
+      </div>
+      <div class="rule"></div>
+      <div class="code-cap">五步上手顺序（安装路径与 README 一致）</div>
+      <div class="step-list" style="margin-top:10px">
+        <div class="step"><div class="n">1</div><div><div class="t">读 README 与 SKILL.md，理解十条不变量</div><div class="c">重点看 one folder one job、numbered sequence、every step ends at a check 这三条。<a href="https://github.com/RinDig/icm-architect">github.com/RinDig/icm-architect</a></div></div></div>
+        <div class="step"><div class="n">2</div><div><div class="t">在支持的客户端安装这个 Skill</div><div class="c">项目 README 列出的安装路径包括 Codex、Gemini CLI、Hermes Agent、Claude Code、Cursor、GitHub Copilot 等 Agent Skills 客户端；前提是客户端能读这种格式。</div></div></div>
+        <div class="step"><div class="n">3</div><div><div class="t">用 Build 模式搭第一个小工作区</div><div class="c">挑一个你已经能口述流程的小任务，让 Skill 从描述里提取阶段结构，生成 AGENTS.md、CONTEXT.md 和带编号的阶段目录。</div></div></div>
+        <div class="step"><div class="n">4</div><div><div class="t">跑一次 walk test 验收冷启动</div><div class="c">换一个没有对话历史的会话打开工作区，核对六项：冷启动定位、契约完整、状态可读、链接有效、token 范围守住、被破坏的不变量有解释。</div></div></div>
+        <div class="step"><div class="n">5</div><div><div class="t">接入 Git，逐阶段提交</div><div class="c">每个阶段产物单独提交，之后任何阶段出问题都能从受影响阶段重启，并保留完整审计链；已有目录则改走 Restructure 模式（清点、分类、审计引用、提案、批准后执行、验证）。</div></div></div>
+      </div>
+    </section>
+
+    <div class="download" style="margin:16px auto 0;display:flex;justify-content:center">
+      <a class="download-btn" href="https://github.com/RinDig/icm-architect">⬇ <span>打开 RinDig/icm-architect<small>README · SKILL.md · 安装路径 · MIT License</small></span></a>
+    </div>
+
+    <section class="section" style="margin-top:18px">
+      <div class="section-head">
+        <div class="section-no k">来源</div>
+        <div class="section-meta">
+          <div class="label">Sources · 全部可点</div>
+          <h2>本卡引用的三个第一方链接</h2>
+          <p>主张层级区分：标注「公众号文章称」的内容未做第二来源核验；标注「已核实」的内容来自仓库 README 与 SKILL.md。</p>
+        </div>
+      </div>
+      <p class="source-note">
+        1. 公众号原文（箐墨，2026-12-09 发表）：<a href="https://mp.weixin.qq.com/s/KH4lyZYip_uVJ1c_DsFz9A">有人用文件夹代替AI多智能体框架，一天涨了1709 Star！</a><br>
+        2. GitHub 第一方仓库：<a href="https://github.com/RinDig/icm-architect">RinDig/icm-architect</a>（README 与 SKILL.md，2026-12-09 抓取；10,367 stars / 986 forks / 31 open issues 为快照数据）<br>
+        3. 方法论论文：<a href="https://arxiv.org/abs/2603.16021">arXiv:2603.16021</a>（Van Clief &amp; McDermott，Interpretable Context Methodology；token 数字是论文示例，未做受控对比）
+      </p>
+    </section>
+
+    <section class="footer">
+      <div>🟦 ICM Architect · 20261209</div>
+      <div class="stars">★ 10,367（截至 2026-12-09 快照）</div>
+      <div><a href="https://github.com/RinDig/icm-architect" style="text-decoration:underline;text-underline-offset:3px">GitHub</a> ｜ <a href="https://mp.weixin.qq.com/s/KH4lyZYip_uVJ1c_DsFz9A" style="text-decoration:underline;text-underline-offset:3px">公众号原文</a></div>
+    </section>
+  </main>
+
+  <script>
+    (function(){
+      function send(){
+        var h=document.body.scrollHeight;
+        window.parent.postMessage({type:'theme-height',slug:'darkblue',height:h},'*');
+      }
+      if(document.readyState==='complete'){send()}else{window.addEventListener('load',send)}
+      setTimeout(send,500);
+    })();
+  </script>
+</body>
+</html>
