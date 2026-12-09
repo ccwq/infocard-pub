@@ -9,7 +9,7 @@ const QUALITY_LEVELS = new Set(['Critical', 'Major', 'Minor']);
 const BASE_STAGES = ['infocard-router', 'infocard-author', 'infocard-publish'];
 
 function loadArchitecture(root) {
-  const file = path.join(root, '.agents', 'skills-cop', 'infocard', 'infocard-core-contract', 'contracts', 'architecture.json');
+  const file = path.join(root, '.agents', 'skills', 'infocard', 'infocard-core-contract', 'contracts', 'architecture.json');
   return JSON.parse(fs.readFileSync(file, 'utf8'));
 }
 
@@ -33,7 +33,7 @@ function skillName(file) {
 function validateArchitecture(root, architecture) {
   const errors = [];
   if (architecture.contract_version !== '2.0.0') errors.push('unsupported contract_version');
-  const skillFiles = walkSkillFiles(path.join(root, '.agents', 'skills-cop'));
+  const skillFiles = walkSkillFiles(path.join(root, '.agents', 'skills'));
   const namedFiles = new Map(skillFiles.map((file) => [skillName(file), file]).filter(([name]) => Boolean(name)));
   const names = [...namedFiles.keys()];
   const records = architecture.skills || [];
@@ -71,7 +71,7 @@ function validateArchitecture(root, architecture) {
     const adapter = typeof item.adapter === 'string' ? item.adapter : item.adapter && item.adapter.contract;
     if (adapter !== 'infocard-theme-contract@1') errors.push(`theme adapter missing: ${item.name || item.legacy}`);
   }
-  const adapterFile = path.join(root, '.agents', 'skills-cop', 'infocard', 'infocard-theme-contract', 'adapters', 'index.json');
+  const adapterFile = path.join(root, '.agents', 'skills', 'infocard', 'infocard-theme-contract', 'adapters', 'index.json');
   const adapters = JSON.parse(fs.readFileSync(adapterFile, 'utf8'));
   if (adapters.contract !== 'infocard-theme-contract@1') errors.push('unsupported theme adapter contract');
   const adapterIds = (adapters.adapters || []).map((item) => item.id);
@@ -91,32 +91,37 @@ function validateArchitecture(root, architecture) {
   for (const ref of references.filter((item) => item.status === 'active')) {
     if (!ref.scope || !ref.trigger || !ref.updated || !Object.hasOwn(ref, 'replacement')) errors.push(`active reference metadata incomplete: ${ref.path}`);
   }
-  const refRoot = path.join(root, '.agents', 'skills-cop');
+  const refRoot = path.join(root, '.agents', 'skills');
   let referenceCount = 0;
   for (const file of walkFiles(refRoot).filter((item) => item.includes(`${path.sep}references${path.sep}`))) {
     referenceCount += 1;
     const rel = path.relative(root, file).replaceAll(path.sep, '/');
     const record = references.find((item) => rel.endsWith(item.path));
-    const rule = (architecture.reference_policy?.rules || []).find((candidate) => candidate.prefix ? rel.startsWith(`.agents/skills-cop/${candidate.prefix}`) : candidate.pattern && new RegExp(candidate.pattern).test(rel));
+    const rule = (architecture.reference_policy?.rules || []).find((candidate) => candidate.prefix ? rel.startsWith(`.agents/skills/${candidate.prefix}`) : candidate.pattern && new RegExp(candidate.pattern).test(rel));
     if (!record && !rule) errors.push(`unclassified reference: ${rel}`);
     if (rule && (!rule.kind || !rule.status || !rule.scope || !rule.trigger || !rule.updated || !Object.hasOwn(rule, 'replacement'))) errors.push(`reference rule metadata incomplete: ${rel}`);
   }
   return { errors, skillCount: names.length, legacyCount: compatibilityNames.size, themeCount: adapterIds.length, referenceCount };
 }
 
-function buildRunPlan(input = {}) {
+function buildRunPlan(input = {}, options = {}) {
+  // root 只能由可信调用方（发布管线/测试）通过 options 提供；quality/evidence 是用户输入，
+  // 不能携带 root 或验证器选择，杜绝把「验证」指向伪造环境。
+  const evidenceRoot = options.root || PROJECT_ROOT;
   const mode = input.mode || 'create';
   if (!TASK_MODES.has(mode)) throw new Error(`unsupported task mode: ${mode}`);
   const quality = input.quality || { status: 'pending' };
   const qualityIssues = quality.issues || [];
+  const repairRound = input.repairRound || 0;
   const requestedMode = input.deliveryMode || (input.publishAuthorized ? 'direct' : 'preview');
   if (!DELIVERY_MODES.has(requestedMode)) throw new Error(`unsupported delivery mode: ${requestedMode}`);
   const hasCritical = qualityIssues.some((issue) => issue.level === 'Critical');
-  const review = evaluateQuality({ issues: qualityIssues, repairRound: input.repairRound || 0 });
-  const declaredQualityAccepted = quality.status === review.status && (review.status === 'passed' || review.status === 'accepted_with_human_review');
-  if (mode === 'publish' && !declaredQualityAccepted) return { task: { mode, audience: input.audience || 'unspecified', output: 'preview' }, stages: stagesForMode(mode), source: sourcePlan(input), quality: { ...review, declared_status: quality.status }, delivery: { mode: requestedMode, status: 'blocked', publishes: false, actions: [], reason: 'publish requires a current accepted quality report' } };
-  if (hasCritical) return { task: { mode, audience: input.audience || 'unspecified', output: 'preview' }, stages: stagesForMode(mode), source: sourcePlan(input), quality: review, delivery: { mode: requestedMode, status: 'blocked', publishes: false, actions: [], reason: 'critical visual defect requires repair' } };
-  if (review.status === 'blocked') return { task: { mode, audience: input.audience || 'unspecified', output: 'preview' }, stages: stagesForMode(mode), source: sourcePlan(input), quality: review, delivery: { mode: requestedMode, status: 'blocked', publishes: false, actions: [], reason: 'visual review requires its second and final attempt' } };
+  const review = evaluateQuality({ issues: qualityIssues, repairRound });
+  const declaredQualityAccepted = isDeclaredQualityAccepted(quality, review, repairRound, evidenceRoot);
+  if (mode === 'publish' && !declaredQualityAccepted) return { task: { mode, audience: input.audience || 'unspecified', output: 'preview' }, stages: stagesForMode(mode), source: sourcePlan(input), quality: { ...review, declared_status: quality.status }, delivery: { mode: requestedMode, status: 'blocked', publishes: false, actions: [], reason: 'publish requires VISUAL_PASSED quality or a complete explicit user acceptance of the current defects (publish mode only)' } };
+  if (hasCritical && !declaredQualityAccepted && requestedMode !== 'preview') return { task: { mode, audience: input.audience || 'unspecified', output: 'preview' }, stages: stagesForMode(mode), source: sourcePlan(input), quality: review, delivery: { mode: requestedMode, status: 'blocked', publishes: false, actions: [], reason: 'critical visual defect requires repair or a complete explicit user acceptance of the current defects' } };
+  if (review.status === 'blocked') return { task: { mode, audience: input.audience || 'unspecified', output: 'preview' }, stages: stagesForMode(mode), source: sourcePlan(input), quality: review, delivery: { mode: requestedMode, status: 'blocked', publishes: false, actions: [], reason: 'visual review requires its repair round and a final re-review' } };
+  if (requestedMode === 'direct' && review.status !== 'passed' && !(mode === 'publish' && declaredQualityAccepted)) return { task: { mode, audience: input.audience || 'unspecified', output: 'preview' }, stages: ['infocard-publish'], quality: review, delivery: { mode: 'direct', status: 'blocked', publishes: false, actions: [], reason: 'publication requires passed quality or a declared explicit user acceptance (publish mode only)' } };
   if (requestedMode === 'direct' && !input.publishAuthorized) return { task: { mode, audience: input.audience || 'unspecified', output: 'preview' }, stages: ['infocard-publish'], quality: review, delivery: { mode: 'direct', status: 'blocked', publishes: false, actions: [], reason: 'publication authorization required' } };
   const delivery = { mode: requestedMode, publishes: requestedMode === 'direct' && Boolean(input.publishAuthorized) };
   if (requestedMode === 'preview') {
@@ -160,6 +165,111 @@ function resolveLegacyRoute(architecture, name) {
   return { ...route, contract: architecture.compatibility_contract?.id || 'legacy-adapter@1' };
 }
 
+// VISUAL_PASSED 对应 'passed'；VISUAL_DEFECTS_USER_ACCEPTED 对应 'user_accepted_defects'
+// （要求结构化 user_acceptance 声明 + 真实证据引用（哈希链或跨门禁验证），Critical/Major 可被接受，
+//   但接受是用户接受当前版本具体缺陷，不是视觉通过，状态不得标为 passed）。
+// 纯 Minor 与视觉门禁（visual-exception-policy）一致：记录在案、不阻断、不单独触发接受路径。
+// 旧的 'accepted_with_human_review'（两轮自动接受 Major）已退役：不再生成，也不再授权发布。
+const HEX64 = (value) => typeof value === 'string' && /^[a-f0-9]{64}$/.test(value);
+// 模拟/演示确认不得作为真实发布证据（机械校验不能证明身份，但能拒绝自认模拟的来源）。
+const SIMULATION_SOURCE = /(simulat|mock|fake|dummy|stub|示例|模拟|仿造|伪造)/i;
+// 跨门禁验证只认真实的视觉门禁验证器；自造门禁名不算跨门禁证据。
+const CROSS_GATE_VERIFIERS = new Set(['verify-visual-gate']);
+
+// 当前项目根目录与真实视觉门禁验证器：发布判定必须对真实文件运行 verifyFile，
+// 不能只核对调用方自带的哈希字符串、valid:true 或伪造的验证结果。
+const { verifyFile } = require('../verify-visual-gate');
+const crypto = require('node:crypto');
+const PROJECT_ROOT = path.resolve(__dirname, '..', '..');
+const sha256File = (file) => crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
+
+// 接受证据只能绑定仓库内真实存在的发布目标（docs/<slug>.html，仓库相对路径）。
+function repoTarget(value) {
+  if (typeof value !== 'string' || value.trim() === '' || path.isAbsolute(value) || value.includes('\\')) return null;
+  const normalized = path.posix.normalize(value.replace(/^\.\/+/, ''));
+  return /^docs\/[A-Za-z0-9._-]+\.html$/.test(normalized) ? normalized : null;
+}
+
+// 核对 quality 声明的 html_sha256 是否等于当前项目里真实目标文件的实际哈希。
+// 文件缺失、路径非法或哈希不符都返回 null（失败关闭），绝不采信自声明哈希。
+function realTargetHash(quality, root) {
+  const target = repoTarget(quality && quality.target);
+  if (!target) return null;
+  let actual;
+  try { actual = sha256File(path.join(root, target)); } catch { return null; }
+  return HEX64(quality.html_sha256) && quality.html_sha256 === actual ? { target, actual } : null;
+}
+
+// D2：所有接受证据（哈希链或跨门禁引用）共用同一 release 门禁校验：状态机亲自对真实
+// 目标文件运行 verify-visual-gate（release 模式），核对 manifest 的用户接受状态与接受清单
+// 逐条一致。真实 HTML + 自造哈希链 + 无 manifest 在这里失败关闭（verifyFile 找不到合法
+// manifest 即 invalid），自声明哈希永远不能单独构成授权。
+function verifiedAcceptanceManifest(quality, root) {
+  const bound = realTargetHash(quality, root);
+  if (!bound) return null;
+  let result;
+  try { result = verifyFile(bound.target, root, { mode: 'release', requireEvidence: true }); } catch { return null; }
+  if (!result || result.valid !== true || typeof result.manifest !== 'string') return null;
+  let manifest;
+  try { manifest = JSON.parse(fs.readFileSync(path.join(root, result.manifest), 'utf8')); } catch { return null; }
+  // release 模式下该 manifest 的状态必须是用户接受（不是 VISUAL_PASSED——接受不是视觉通过）。
+  const status = manifest.review_status || manifest.status || manifest.visual_status;
+  if (status !== 'VISUAL_DEFECTS_USER_ACCEPTED') return null;
+  // 接受清单必须与 manifest 真实接受的缺陷逐条一致（防遗漏、防顶替）。
+  const manifestIds = new Set((Array.isArray(manifest.accepted_defects) ? manifest.accepted_defects : [])
+    .map((defect) => defect && typeof defect.id === 'string' ? defect.id : null).filter(Boolean));
+  const declared = [...new Set(quality.accepted_defects || [])].sort();
+  if (manifestIds.size === 0 || declared.length !== manifestIds.size || declared.some((id) => !manifestIds.has(id))) return null;
+  return bound;
+}
+
+function hasRealAcceptanceEvidence(quality, ua, root = PROJECT_ROOT) {
+  if (!quality || !ua || !ua.evidence || typeof ua.evidence !== 'object') return false;
+  const ev = ua.evidence;
+  // D2：哈希链证据不再可自声明放行——除绑定真实目标文件的哈希链（before/after 反映真实
+  // 修复轮）外，必须通过与跨门禁完全相同的 release 门禁校验。调用方可自造 before_hash，
+  // 但无法伪造 verify-visual-gate 对真实 manifest 的校验结果。
+  if (ev.kind === 'hash_chain') {
+    const verified = verifiedAcceptanceManifest(quality, root);
+    if (!verified) return false;
+    return HEX64(ev.html_sha256) && HEX64(ev.before_hash) && HEX64(ev.after_hash)
+      && ev.html_sha256 === verified.actual
+      && ev.after_hash === verified.actual
+      && ev.before_hash !== ev.after_hash;
+  }
+  // D2：跨门禁证据同样由状态机亲自对当前项目目标运行真实 verify-visual-gate（release 模式）。
+  // ev 上自带的 valid/release_authorized/status/result/回调等字段一律忽略，不能伪造。
+  if (ev.kind === 'cross_gate') {
+    if (!CROSS_GATE_VERIFIERS.has(ev.gate) || typeof ev.reference !== 'string' || ev.reference.trim() === '') return false;
+    return verifiedAcceptanceManifest(quality, root) !== null;
+  }
+  return false;
+}
+
+function validUserAcceptance(quality, root = PROJECT_ROOT) {
+  const ua = quality && quality.user_acceptance;
+  if (!ua || typeof ua !== 'object' || ua.accepted !== true || typeof ua.accepted_by !== 'string' || !ua.accepted_by.trim() || typeof ua.source !== 'string' || !ua.source.trim()) return false;
+  if (SIMULATION_SOURCE.test(ua.source)) return false;
+  if (!hasRealAcceptanceEvidence(quality, ua, root)) return false;
+  if (!Array.isArray(quality.accepted_defects) || quality.accepted_defects.length === 0 || quality.accepted_defects.some((id) => typeof id !== 'string' || !id.trim())) return false;
+  const declared = [...new Set(quality.accepted_defects)].sort();
+  // 与视觉门禁一致：接受清单逐条对应复审 Critical/Major 缺陷；Minor 记录在案，不在接受集合内。
+  const found = [...new Set((quality.issues || []).filter((issue) => issue.level === 'Critical' || issue.level === 'Major').map((issue) => issue.check))].sort();
+  if (declared.length !== found.length || declared.some((id, index) => id !== found[index])) return false;
+  return true;
+}
+
+function isDeclaredQualityAccepted(quality, review, repairRound, root = PROJECT_ROOT) {
+  if (!quality) return false;
+  if (quality.status === 'passed' && review.status === 'passed') return true;
+  if (quality.status === 'user_accepted_defects') {
+    if (repairRound < 1) return false;
+    if (review.status !== 'user_acceptance_required') return false;
+    return validUserAcceptance(quality, root);
+  }
+  return false;
+}
+
 function evaluateQuality({ issues = [], repairRound = 0 } = {}) {
   const required = ['level', 'check', 'category', 'evidence', 'impact', 'repairer', 'recheck'];
   for (const issue of issues) {
@@ -169,11 +279,17 @@ function evaluateQuality({ issues = [], repairRound = 0 } = {}) {
   const critical = issues.find((issue) => issue.level === 'Critical');
   const major = issues.find((issue) => issue.level === 'Major');
   const minor = issues.find((issue) => issue.level === 'Minor');
-  if (!critical && !major && !minor) return { status: 'passed', critical: [], majors: [], minors: [], needs_human_review: false, next: 'infocard-publish', review_attempt: repairRound };
-  const selected = critical || major || minor;
-  if (repairRound >= 2) return critical
-    ? { status: 'blocked', critical: issues.filter((issue) => issue.level === 'Critical'), majors: issues.filter((issue) => issue.level === 'Major'), minors: issues.filter((issue) => issue.level === 'Minor'), next: 'human-review', recheck: null, needs_human_review: false, review_attempt: 2 }
-    : { status: 'accepted_with_human_review', critical: [], majors: issues.filter((issue) => issue.level === 'Major'), minors: issues.filter((issue) => issue.level === 'Minor'), next: 'infocard-publish', recheck: null, needs_human_review: true, review_attempt: 2 };
+  if (!critical && !major) {
+    // 纯 Minor（或无缺陷）：与视觉门禁一致——Minor 记录在案、不阻断、不单独触发接受路径
+    // （visual-exception-policy 的接受清单只接受 critical/major，VISUAL_PASSED 不因 Minor 阻断）。
+    const minors = issues.filter((issue) => issue.level === 'Minor');
+    return { status: 'passed', critical: [], majors: [], minors, needs_human_review: false, next: 'infocard-publish', review_attempt: repairRound };
+  }
+  const selected = critical || major;
+  if (repairRound >= 1) {
+    // 复审仍失败：任何 Critical/Major 都进入用户接受待决，不得自动放行，也不得永久阻断。
+    return { status: 'user_acceptance_required', critical: issues.filter((issue) => issue.level === 'Critical'), majors: issues.filter((issue) => issue.level === 'Major'), minors: issues.filter((issue) => issue.level === 'Minor'), next: null, recheck: null, needs_human_review: true, review_attempt: 2 };
+  }
   return {
     status: 'blocked',
     critical: issues.filter((issue) => issue.level === 'Critical'),
@@ -195,14 +311,14 @@ function walkFiles(root) {
   return out;
 }
 
-function runStages(input = {}, handlers = {}) {
-  const plan = buildRunPlan(input);
+function runStages(input = {}, handlers = {}, options = {}) {
+  const plan = buildRunPlan(input, options);
   const state = { task: plan.task, theme: plan.theme, quality: plan.quality, delivery: plan.delivery, artifacts: { ...(input.artifacts || {}) }, stages: [] };
   for (const stage of plan.stages) {
     if (stage === 'infocard-publish') {
-      const accepted = input.quality?.status === state.quality?.status && (state.quality?.status === 'passed' || state.quality?.status === 'accepted_with_human_review');
+      const accepted = isDeclaredQualityAccepted(input.quality, state.quality, input.repairRound || 0, options.root || PROJECT_ROOT);
       if (!accepted || !state.artifacts.acceptedArtifact || input.visualReviewCompleted !== true) {
-        return { ...state, status: 'blocked', stopped_at: stage, error: 'publish requires accepted quality, acceptedArtifact and completed visual review' };
+        return { ...state, status: 'blocked', stopped_at: stage, error: 'publish requires passed quality or a complete explicit user acceptance, acceptedArtifact and completed visual review' };
       }
     }
     const result = typeof handlers[stage] === 'function' ? handlers[stage](state) : { status: 'blocked', summary: `${stage} handler unavailable`, artifacts: {}, issues: [{ code: 'STAGE_HANDLER_UNAVAILABLE', stage }], next: null };

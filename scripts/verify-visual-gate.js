@@ -26,18 +26,21 @@ function normalizeRelative(value) {
 }
 
 function parseArgs(argv) {
-  const args = { manifest: null, requireEvidence: true, files: [] };
+  const args = { manifest: null, requireEvidence: true, mode: 'release', files: [] };
+  const usage = 'usage: node scripts/verify-visual-gate.js [--manifest path] [--no-require-evidence] [--read-historical] docs/<slug>.html ...\n'
+    + '--read-historical: validate a legacy/historical visual record only. Exit 0 means the historical read validation succeeded; it never authorizes a release (historical output always sets release_authorized=false). Release authorization requires the default (release) mode with a valid manifest.';
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
     if (arg === '--manifest' && argv[i + 1]) { args.manifest = argv[++i]; continue; }
     if (arg === '--no-require-evidence') { args.requireEvidence = false; continue; }
+    if (arg === '--read-historical') { args.mode = 'historical'; continue; }
     if (arg === '--help' || arg === '-h') {
-      throw Object.assign(new Error('usage: node scripts/verify-visual-gate.js [--manifest path] [--no-require-evidence] docs/<slug>.html ...'), { help: true });
+      throw Object.assign(new Error(usage), { help: true });
     }
     args.files.push(arg);
   }
   if (args.files.length === 0) {
-    throw Object.assign(new Error('usage: node scripts/verify-visual-gate.js [--manifest path] [--no-require-evidence] docs/<slug>.html ...'), { usage: true });
+    throw Object.assign(new Error(usage), { usage: true });
   }
   return args;
 }
@@ -110,7 +113,7 @@ function checkDisposition(item, fieldPrefix, allowNonZero = false) {
   return errors;
 }
 
-function checkPanelDisposition(panel, fieldPrefix) {
+function checkPanelDisposition(panel, fieldPrefix, allowNonZero = false) {
   const errors = [];
   const critical = numberField(panel && panel.critical);
   const major = numberField(panel && panel.major);
@@ -118,15 +121,15 @@ function checkPanelDisposition(panel, fieldPrefix) {
   if (critical === null) errors.push(error(fieldPrefix + '.critical', 'must be a number'));
   if (major === null) errors.push(error(fieldPrefix + '.major', 'must be a number'));
   if (minor === null) errors.push(error(fieldPrefix + '.minor', 'must be a number'));
-  if (critical !== null && critical > 0) errors.push(error(fieldPrefix + '.critical', 'must be 0 before push'));
-  if (major !== null && major > 0) errors.push(error(fieldPrefix + '.major', 'must be 0 before push'));
+  if (critical !== null && !allowNonZero && critical > 0) errors.push(error(fieldPrefix + '.critical', 'must be 0 before push'));
+  if (major !== null && !allowNonZero && major > 0) errors.push(error(fieldPrefix + '.major', 'must be 0 before push'));
   if (!panel || typeof panel.label !== 'string' || panel.label.trim() === '') errors.push(error(fieldPrefix + '.label', 'must identify viewport and region'));
   if (!panel || typeof panel.region !== 'string' || !['hero', 'complex'].includes(panel.region)) errors.push(error(fieldPrefix + '.region', 'must be hero or complex'));
   if (panel && typeof panel.label === 'string' && panel.region && !panel.label.toLowerCase().includes(panel.region)) errors.push(error(fieldPrefix + '.label', 'must include the panel region'));
   return errors;
 }
 
-function checkLightRouteEvidence(manifest) {
+function checkLightRouteEvidence(manifest, allowNonZero = false) {
   const errors = [];
   const planResult = validateCapturePlan(manifest.capture_plan);
   if (!planResult.valid) errors.push(...planResult.errors.map((message) => error('manifest.capture_plan', message)));
@@ -137,7 +140,7 @@ function checkLightRouteEvidence(manifest) {
     } else {
       const names = evidence.regions.map((item) => item && item.region);
       if (JSON.stringify(names) !== JSON.stringify(['hero', 'complex'])) errors.push(error(`manifest.${viewport}.regions`, 'must be ordered hero, complex'));
-      for (let i = 0; i < evidence.regions.length; i++) errors.push(...checkDisposition(evidence.regions[i], `manifest.${viewport}.regions[${i}]`, false));
+      for (let i = 0; i < evidence.regions.length; i++) errors.push(...checkDisposition(evidence.regions[i], `manifest.${viewport}.regions[${i}]`, allowNonZero));
     }
     const sheet = manifest.contact_sheets && manifest.contact_sheets[viewport];
     if (!sheet || typeof sheet.screenshot_path !== 'string' || !sheet.screenshot_path.trim()) errors.push(error(`manifest.contact_sheets.${viewport}`, 'labeled contact sheet is required'));
@@ -146,7 +149,7 @@ function checkLightRouteEvidence(manifest) {
     } else {
       const names = sheet.panels.map((item) => item && item.region);
       if (JSON.stringify(names) !== JSON.stringify(['hero', 'complex'])) errors.push(error(`manifest.contact_sheets.${viewport}.panels`, 'must be ordered hero, complex'));
-      for (let i = 0; i < sheet.panels.length; i++) errors.push(...checkPanelDisposition(sheet.panels[i], `manifest.contact_sheets.${viewport}.panels[${i}]`));
+      for (let i = 0; i < sheet.panels.length; i++) errors.push(...checkPanelDisposition(sheet.panels[i], `manifest.contact_sheets.${viewport}.panels[${i}]`, allowNonZero));
     }
   }
   return errors;
@@ -251,7 +254,106 @@ function checkVisualException(manifest, htmlHash, htmlTextHash) {
   return errors;
 }
 
-function checkManifest(manifestPath, htmlRelative, htmlHash, htmlTextHash) {
+const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+
+/**
+ * File-level screenshot evidence check: relative path inside the evidence
+ * directory (no traversal), real readable non-empty PNG, no symlink escape,
+ * recorded content hash must match the actual file. Existence alone never
+ * proves the visual judgment — this only rejects missing/fake/unbound files.
+ */
+function checkScreenshotFile(manifestDir, relPath, expectedSha256, fieldPrefix, requireBinding = false) {
+  const structural = normalizeRelative(relPath);
+  if (!structural) return [error(fieldPrefix + '.screenshot_path', 'must be a relative path inside the evidence directory (no absolute path or traversal)')];
+  const hasBinding = typeof expectedSha256 === 'string' && /^[a-f0-9]{64}$/.test(expectedSha256);
+  if (requireBinding && !hasBinding) {
+    return [error(fieldPrefix + '.screenshot_sha256', 'must record the sha256 of the reviewed screenshot file; unbound evidence cannot authorize a pass')];
+  }
+  const absolute = path.resolve(manifestDir, structural);
+  let real;
+  try { real = fs.realpathSync(absolute); } catch { return [error(fieldPrefix + '.screenshot_path', `referenced screenshot must exist and be readable: ${structural}`)]; }
+  let dirReal;
+  try { dirReal = fs.realpathSync(manifestDir); } catch { dirReal = path.resolve(manifestDir); }
+  if (real !== dirReal && !real.startsWith(dirReal + path.sep)) {
+    return [error(fieldPrefix + '.screenshot_path', 'symlink escape rejected: the screenshot must resolve inside the evidence directory')];
+  }
+  const stat = fs.statSync(real);
+  if (!stat.isFile() || stat.size === 0) return [error(fieldPrefix + '.screenshot_path', 'referenced screenshot must be a non-empty file')];
+  const buf = fs.readFileSync(real);
+  if (!buf.subarray(0, 8).equals(PNG_SIGNATURE) || buf.subarray(12, 16).toString('latin1') !== 'IHDR' || !buf.includes(Buffer.from('IEND', 'latin1'))) {
+    return [error(fieldPrefix + '.screenshot_path', 'referenced screenshot must be a real readable PNG image')];
+  }
+  const errors = [];
+  if (hasBinding) {
+    const actual = crypto.createHash('sha256').update(buf).digest('hex');
+    if (actual !== expectedSha256) errors.push(error(fieldPrefix + '.screenshot_sha256', 'does not match the actual screenshot file content; the evidence binding is stale or fabricated'));
+  }
+  return errors;
+}
+
+function screenshotPathOf(item) {
+  return item && (item.screenshot_path || item.screenshot || item.path);
+}
+
+function resolveViewportDispositions(manifest) {
+  return {
+    desktop: viewportDisposition(manifest, 'desktop') || viewportDisposition(manifest, 'desktop_1280') || viewportDisposition(manifest, 'desktop_1440'),
+    mobile: viewportDisposition(manifest, 'mobile') || viewportDisposition(manifest, 'mobile_390') || viewportDisposition(manifest, 'mobile_480'),
+  };
+}
+
+/**
+ * D1 hardening: passing statuses (VISUAL_PASSED family) get the same file-level
+ * screenshot verification as user acceptance — real readable PNG inside the
+ * evidence directory, no traversal/symlink escape, and a required content-hash
+ * binding that must match the actual file. A fabricated path can no longer pass.
+ */
+function checkPassScreenshots(manifest, manifestDir) {
+  const errors = [];
+  const { desktop, mobile } = resolveViewportDispositions(manifest);
+  for (const [disposition, prefix] of [[desktop, 'manifest.desktop'], [mobile, 'manifest.mobile']]) {
+    const screenshotPath = screenshotPathOf(disposition);
+    if (typeof screenshotPath !== 'string' || !screenshotPath.trim()) continue; // structural gap already reported
+    errors.push(...checkScreenshotFile(manifestDir, screenshotPath, disposition && disposition.screenshot_sha256, prefix, true));
+  }
+  return errors;
+}
+
+// light route 通过证据（regions + contact sheets）与通过状态同级：真实 PNG + 内容哈希绑定。
+// 用户接受路径同样核验文件真实性（结构约束由 checkLightRouteEvidence 单独处理）。
+function checkLightScreenshots(manifest, manifestDir) {
+  const errors = [];
+  for (const viewport of ['desktop', 'mobile']) {
+    const regions = manifest[viewport] && Array.isArray(manifest[viewport].regions) ? manifest[viewport].regions : [];
+    regions.forEach((region, i) => {
+      const screenshotPath = screenshotPathOf(region);
+      if (typeof screenshotPath !== 'string' || !screenshotPath.trim()) return;
+      errors.push(...checkScreenshotFile(manifestDir, screenshotPath, region && region.screenshot_sha256, `manifest.${viewport}.regions[${i}]`, true));
+    });
+    const sheet = manifest.contact_sheets && manifest.contact_sheets[viewport];
+    const sheetPath = screenshotPathOf(sheet);
+    if (typeof sheetPath === 'string' && sheetPath.trim()) {
+      errors.push(...checkScreenshotFile(manifestDir, sheetPath, sheet && sheet.screenshot_sha256, `manifest.contact_sheets.${viewport}`, true));
+    }
+  }
+  return errors;
+}
+
+function checkUserAcceptanceScreenshots(manifest, manifestDir) {
+  const errors = [];
+  const records = [
+    ['manifest.initial_review', manifest.initial_review],
+    ['manifest.repair_rounds[0].review', Array.isArray(manifest.repair_rounds) && manifest.repair_rounds[0] ? manifest.repair_rounds[0].review : null],
+    ['manifest.final_review', manifest.final_review],
+  ];
+  for (const [prefix, record] of records) {
+    if (!record || typeof record !== 'object' || typeof record.screenshot_path !== 'string' || !record.screenshot_path.trim()) continue;
+    errors.push(...checkScreenshotFile(manifestDir, record.screenshot_path, record.screenshot_sha256, prefix));
+  }
+  return errors;
+}
+
+function checkManifest(manifestPath, htmlRelative, htmlHash, htmlTextHash, mode = 'release') {
   const errors = [];
   let manifest;
   try {
@@ -269,13 +371,32 @@ function checkManifest(manifestPath, htmlRelative, htmlHash, htmlTextHash) {
   }
 
   const status = manifest.review_status || manifest.status || manifest.visual_status;
+  const historical = mode === 'historical';
+
+  // 没有 review_status 的 manifest 不能仅凭 hash 匹配获得发布授权。
+  if (!status) {
+    errors.push(error('manifest.review_status', 'must be VISUAL_PASSED (or an explicitly validated exception status) before push; a manifest without a review status authorizes nothing'));
+  }
 
   if (status === 'VISUAL_EXCEPTION_AFTER_BUDGET') {
-    errors.push(...require('./lib/visual-exception-policy').validateVisualBudgetException(manifest, htmlHash));
+    if (historical) {
+      errors.push(...require('./lib/visual-exception-policy').validateVisualBudgetException(manifest, htmlHash));
+    } else {
+      errors.push(error('manifest.review_status', 'VISUAL_EXCEPTION_AFTER_BUDGET is a historical compatibility record; it cannot authorize a new publish (use VISUAL_PASSED or VISUAL_DEFECTS_USER_ACCEPTED)'));
+    }
+  }
+
+  if (status === 'VISUAL_DEFECTS_USER_ACCEPTED') {
+    errors.push(...require('./lib/visual-exception-policy').validateVisualUserAcceptance(manifest, htmlHash));
+    // 截图证据文件级核验：真实存在、可读 PNG、目录包含、symlink 不逃逸、内容哈希绑定。
+    errors.push(...checkUserAcceptanceScreenshots(manifest, path.dirname(manifestPath.absolute)));
   }
 
   if (manifest.route === 'light' && status !== 'VISUAL_EXCEPTION_AFTER_BUDGET') {
-    errors.push(...checkLightRouteEvidence(manifest));
+    // D4：light 的 0/0 硬约束只属于通过路径；用户接受路径允许非零缺陷计数，
+    // 但 light 的结构证据（capture plan、regions、contact sheets、geometry）仍然必须齐全。
+    const accepted = status === 'VISUAL_DEFECTS_USER_ACCEPTED';
+    errors.push(...checkLightRouteEvidence(manifest, accepted));
     for (const viewport of ['desktop', 'mobile']) {
       const geometry = manifest.geometry && manifest.geometry[viewport];
       if (!geometry || numberField(geometry.scrollWidth) === null || numberField(geometry.clientWidth) === null) {
@@ -284,20 +405,27 @@ function checkManifest(manifestPath, htmlRelative, htmlHash, htmlTextHash) {
         errors.push(error(`manifest.geometry.${viewport}`, 'page-level horizontal overflow is not allowed'));
       }
     }
+    // light 截图文件与通过状态同级核验（历史兼容读取不追加新核验）。
+    if (!historical) errors.push(...checkLightScreenshots(manifest, path.dirname(manifestPath.absolute)));
   }
 
   if (status === 'VISUAL_EXCEPTION_AFTER_MAX_REPAIRS') {
-    // Exception path: require completed repair rounds with fresh evidence
-    errors.push(...checkVisualException(manifest, htmlHash, htmlTextHash));
-  } else if (status && manifest.route !== 'light' && status !== 'VISUAL_EXCEPTION_AFTER_BUDGET') {
+    if (historical) {
+      // Historical compatibility read only; never a release authorization.
+      errors.push(...checkVisualException(manifest, htmlHash, htmlTextHash));
+    } else {
+      errors.push(error('manifest.review_status', 'VISUAL_EXCEPTION_AFTER_MAX_REPAIRS is a historical compatibility record; it cannot authorize a new publish (use VISUAL_PASSED or VISUAL_DEFECTS_USER_ACCEPTED)'));
+    }
+  } else if (status && manifest.route !== 'light' && !['VISUAL_EXCEPTION_AFTER_BUDGET', 'VISUAL_DEFECTS_USER_ACCEPTED'].includes(status)) {
     // Existing path: strict 0 critical / 0 major
     if (!['VISUAL_PASSED', 'PASSED', 'passed'].includes(status)) {
       errors.push(error('manifest.review_status', 'must be VISUAL_PASSED before push'));
     }
-    const desktop = viewportDisposition(manifest, 'desktop') || viewportDisposition(manifest, 'desktop_1280') || viewportDisposition(manifest, 'desktop_1440');
-    const mobile = viewportDisposition(manifest, 'mobile') || viewportDisposition(manifest, 'mobile_390') || viewportDisposition(manifest, 'mobile_480');
+    const { desktop, mobile } = resolveViewportDispositions(manifest);
     errors.push(...checkDisposition(desktop, 'manifest.desktop', false));
     errors.push(...checkDisposition(mobile, 'manifest.mobile', false));
+    // D1：通过状态与用户接受同级——截图文件真实存在、目录包含、symlink 不逃逸、内容哈希必须绑定且匹配。
+    if (!historical) errors.push(...checkPassScreenshots(manifest, path.dirname(manifestPath.absolute)));
   }
 
   if (manifest.theme_match === false) {
@@ -322,11 +450,12 @@ function verifyFile(input, root, options) {
 
   const manifestPath = findManifestFor(options.manifest, htmlRelative, root);
   if (!manifestPath.absolute) {
-    if (options.requireEvidence) {
+    // release 模式发布必须有 manifest 证据；--no-require-evidence 只放宽 historical 兼容读取。
+    if (options.requireEvidence || (options.mode || 'release') === 'release') {
       errors.push(error('manifest', `visual manifest is required before push; expected ${manifestPath.relative}`));
     }
   } else {
-    errors.push(...checkManifest(manifestPath, htmlRelative, sha256File(htmlAbsolute), sha256Text(html)));
+    errors.push(...checkManifest(manifestPath, htmlRelative, sha256File(htmlAbsolute), sha256Text(html), options.mode || 'release'));
   }
 
   return { target: htmlRelative, manifest: manifestPath.absolute ? manifestPath.relative : null, valid: errors.length === 0, errors };
@@ -339,7 +468,10 @@ function main(argv, cwd = process.cwd()) {
   }
   const results = args.files.map((file) => verifyFile(file, cwd, args));
   const valid = results.every((result) => result.valid);
-  return { code: valid ? 0 : 1, output: { valid, results } };
+  // release 模式：valid 即授权发布；historical 模式：只做兼容校验，永不授权发布。
+  const output = { mode: args.mode, release_authorized: args.mode === 'release' ? valid : false, valid, results };
+  if (args.mode === 'historical') output.notice = 'historical read validation only: exit 0 means the legacy record validated; it never authorizes a release';
+  return { code: valid ? 0 : 1, output };
 }
 
 if (require.main === module) {
