@@ -37,7 +37,9 @@
 顺序是硬门禁：**`.docs` authoring → manifest promotion → 本地渲染 → 桌面与移动截图（统一经由 `web-capture`，由运行环境提供 agent-browser endpoint）→ critical/major/minor 结论 → `npm run verify:visual-gate -- docs/<slug>.html` → build/verify → commit → push → 公网重新截图复核**。
 
 
-禁止把 `HTTP 200`、`npm run build`、DOM/CSS token、或单端截图当作视觉通过。任何 HTML/CSS/结构/内容改动都会使旧截图与旧 manifest 失效。不得在 `docs/*.html` 中把 `theme/*.html` 当作 stylesheet 引用。
+首次视觉审查发现 Critical/Major 时先修复一次并复审；仍有缺陷时提供 Tailscale 和 WireGuard 预览，等待用户评审。用户明确接受当前 HTML 哈希对应的具体缺陷后，可以以用户接受状态发布，不得标为视觉通过。视觉工具持续失败时停止发布。发布后关闭本次预览并进行公网复核。
+
+禁止把 `HTTP 200`、`npm run build`、DOM/CSS token、或单端截图当作视觉通过。任何 HTML/CSS/结构/内容改动都会使旧截图、旧 manifest 与用户接受失效。不得在 `docs/*.html` 中把 `theme/*.html` 当作 stylesheet 引用。
 
 ## 项目结构与内容模型
 
