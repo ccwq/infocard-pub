@@ -11,7 +11,7 @@ version: 2.0.0
 用于用户明确要求“调研 → 写卡 → 发布”分工的复杂信息卡任务。正式信息卡仓库是：
 
 ```text
-/home/ccwq/qbox/opendir/project/infocard-pub
+/home/ccwq/utils/infocard-pub
 https://ccwq.github.io/infocard-pub/docs/<slug>.html
 ```
 

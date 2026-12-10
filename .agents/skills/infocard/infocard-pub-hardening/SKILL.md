@@ -459,7 +459,7 @@ wc -c .docs/<run-id>/<slug>/card.html
 ```python
 import re, os, glob
 
-base = '/home/ccwq/qbox/opendir/project/infocard-pub/docs'
+base = '/home/ccwq/utils/infocard-pub/docs'
 
 def media_block(style, key):
     m = re.search(r'@media[^{]*' + key + r'[^{]*\{', style)

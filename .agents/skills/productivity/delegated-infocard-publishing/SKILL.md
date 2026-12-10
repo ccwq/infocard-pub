@@ -60,7 +60,7 @@ npm run build
 **This step was skipped in the 2026-10-12 session, resulting in two theme violations: Termany and Strata both preselected `darkgreen` without a decision record, and both were published anyway.** This must not recur.
 
 ```
-cd /home/ccwq/qbox/opendir/project/infocard-pub
+cd /home/ccwq/utils/infocard-pub
 
 # 1. Recent 6 themes (rolling window, not by date — count from most recent)
 grep -h 'data-theme=' docs/202610*.html | grep -o 'data-theme="[^"]*"' | tail -6
