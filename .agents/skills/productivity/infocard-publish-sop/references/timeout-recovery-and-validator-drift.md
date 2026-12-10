@@ -10,7 +10,7 @@ A delegated infocard agent can time out after writing useful artifacts, and repo
    - `git status --short --untracked-files=all`
    - target files and byte sizes
    - candidate-specific diff/status
-2. Confirm whether the agent respected its role boundary: no HTML/meta/Wiki for Agent1; no build/commit/push for either upstream agent unless explicitly authorized.
+2. Confirm whether the agent respected its role boundary: no HTML/meta for Agent1; no build/commit/push for either upstream agent unless explicitly authorized.
 3. Read and run the repository's actual validators. Do not infer behavior solely from the SOP text.
 4. If usable artifacts exist, reuse them. Repair only the smallest missing file or field.
 5. Re-run both the bundle gate and the agent delivery gate before starting the dependent stage.

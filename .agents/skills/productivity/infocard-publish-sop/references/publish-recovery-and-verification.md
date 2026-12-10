@@ -76,4 +76,4 @@ Record repository-wide verify failures that are demonstrably unrelated to every 
 
 ## Completion criterion
 
-Every candidate has exact staging evidence, push evidence, public title/keyword/index evidence, 390px evidence, and a fresh visual check. Missing Wiki closure is tracked separately as `PARTIAL`.
+Every candidate has exact staging evidence, push evidence, public title/keyword/index evidence, 390px evidence, and a fresh visual check.

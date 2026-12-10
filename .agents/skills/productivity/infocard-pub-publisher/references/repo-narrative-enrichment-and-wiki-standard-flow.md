@@ -1,4 +1,4 @@
-# Repo narrative enrichment + wiki standard flow
+# Repo narrative enrichment
 
 ## When a repo card is driven by a GitHub URL plus extra user copy
 
@@ -14,17 +14,13 @@ Do **not** keep the supplementary text as a detached quote block. Instead, fold 
 - **RLM**：用户补充的 long-context 论断被吸收到“为什么值得看 / 一句话 / 范式对比”中，而不是单独挂在末尾
 - **html-ppt-skill**：用户补充的吐槽句被用作开场钩子，随后接安装、演讲者模式和边界说明
 
-## Wiki sync is a standard release step, not a question
+## Release order
 
-For high-value infocards, the release order is:
+For infocards, the release order is:
 
 1. Build / verify / commit / push the public card
 2. Confirm the public page returns HTTP 200
-3. **Immediately sync wiki raw + knowledge page + index + log**
-4. Verify wiki files exist and, if the wiki is a git repo, commit/push them too
-5. Report completion only after both public and wiki sides are done
-
-Do not ask the user whether wiki sync should happen when the task is a standard publish flow. Treat it as part of the same release envelope unless the user explicitly says “不要同步 wiki” or similar.
+3. Report completion only after the public side is verified
 
 ## Practical writing rule
 

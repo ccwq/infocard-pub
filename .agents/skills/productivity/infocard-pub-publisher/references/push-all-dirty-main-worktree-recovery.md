@@ -7,7 +7,6 @@ Use when the user says “全部 git push” / “push all” while `infocard-pu
 1. Enumerate relevant repos/worktrees first:
    - `infocard-pub` main worktree
    - any temporary publish worktree, e.g. `/tmp/infocard-*`
-   - LLM Wiki repo if the card is high-value and was synced
 2. For each repo, record:
    - `git status --short --branch`
    - `git log --oneline -1`

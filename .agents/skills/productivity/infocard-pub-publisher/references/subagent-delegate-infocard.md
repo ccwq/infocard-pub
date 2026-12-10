@@ -4,7 +4,7 @@
 
 **核心规律（2026-07-09 验证，6 次全中）**：
 - 子智能体 `wc` 能正常完成（几百行 HTML 秒出）
-- **超时几乎全部卡死在最后几步**：npm build / wiki 同步 / 截图验收
+- **超时几乎全部卡死在最后几步**：npm build / push / 截图验收
 - **HTML 写盘但未 push** → `curl` 公网路径 → HTTP 404
 - **meta.yaml 时间戳几乎必然错误**（子智能体派发时间 ≠ git commit 时间）
 - `ls docs/xxx.html` 存在（>100 行）→ **不需要重写 HTML**
@@ -104,7 +104,6 @@ curl -s -o /dev/null -w "%{http_code}" https://ccwq.github.io/infocard-pub/docs/
 - **agent2 跑题**：把 Claudian 写成 Claude Code CLI，或把用户主体替换成相邻工具名。解决：agent2 prompt 里必须重复主体全名、URL、禁写对象，并在完成后先核验标题/slug 再接管。
 - **路径镜像漂移**：写到历史镜像目录这类路径，主仓库里看不到。解决：主线程接手前先 `find` / `git status` 确认文件是否落在 active repository root。
 - **过程文件工作流**：agent1 必须输出 `/tmp/infocard-process-YYYYMMDD-HHmm.md`；agent2 只读该过程文件，不允许再调研新的事实。否则易把用户原文与外部搜索混成一体，导致卡面表述失真。
-- **wiki index 先读后写**：更新 `wiki/index.md` 前必须先重新读取目标段落，避免并发/兄弟进程改动被覆盖。
 
 ### Dist ENOTEMPTY Build Bug
 
@@ -115,10 +114,10 @@ rm -rf "$REPO_ROOT/dist"
 npm run build  # 重试
 ```
 
-### Wiki Push git index.lock
+### Push git index.lock
 
 ```bash
-rm -f /path/to/wiki/.git/index.lock
+rm -f <repo>/.git/index.lock
 git push
 ```
 
@@ -151,5 +150,5 @@ with sync_playwright() as p:
             ├─ build ENOTEMPTY → 先 rm -rf dist/
             ├─ build 报 missing category/title → 补字段到顶层
             ├─ git push 成功
-            └─ sleep 55 → curl HTTP 200 → Wiki 同步
+            └─ sleep 55 → curl HTTP 200
 ```

@@ -245,7 +245,6 @@ Correct rebuild workflow:
 5. HTTP verification
 6. git rm old card (docs/<old-slug>.html + .meta.yaml)
 7. commit deletion + push
-8. Wiki sync
 
 ## Rebuild: darkblue theme — full CSS skeleton required
 

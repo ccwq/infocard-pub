@@ -40,7 +40,6 @@ version: 2.2.0
 - Publisher 是唯一的 promotion、build、commit、push 和公网复核角色。
 - 主 checkout 的 ambient dirty/untracked 状态必须保留并排除在 staged allowlist 外。
 - 不安装、配置或执行卡片介绍的工具，除非用户另行授权。
-- 不自动启动 Wiki 同步。
 
 ## 输入与输出
 

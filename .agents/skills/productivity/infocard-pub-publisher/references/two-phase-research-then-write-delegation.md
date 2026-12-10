@@ -5,22 +5,22 @@
 用户明确要求：
 ```
 # agent1：只调研（输出结构化报告、素材、要点、事实核验）
-# agent2：只写卡（HTML / meta.yaml / wiki 草稿）
-# 主线程完成：build / verify / git / Pages / HTTP 验收 / wiki
+# agent2：只写卡（HTML / meta.yaml）
+# 主线程完成：build / verify / git / Pages / HTTP 验收
 ```
 
 ## 三阶段职责
 
 ### agent1（只调研）
 - **输出**：结构化报告（一句话定位 / 已核实事实 / 说法核验 / 素材清单 / 推荐结构 / 来源列表）
-- **禁止**：HTML、meta.yaml、wiki 任何文件写入，不 build/commit/push
+- **禁止**：HTML、meta.yaml 任何文件写入，不 build/commit/push
 - **必核**：GitHub star/commit/license、README 原文交叉验证、用户说法核实
 - **超时处理**：agent1 超时 = 无报告 → 主线程用搜索工具补核实 + 直接进入写卡
 
 ### agent2（只写卡）
 - **输入**：用户原始素材 + agent1 调研报告（两者缺一不可）
-- **输出**：HTML 信息卡 + meta.yaml + wiki 草稿（放 `wiki/drafts/`）
-- **禁止**：build、commit、push、Pages 验收、wiki index 最终同步
+- **输出**：HTML 信息卡 + meta.yaml
+- **禁止**：build、commit、push、Pages 验收
 - **防呆条款（必须写入 prompt）**：
   ```
   禁止写【项目A】的内容。本任务只写【项目B】。
@@ -35,7 +35,6 @@
 1. `npm run build` → 检查 errors=0
 2. `git add` → `git commit` → `git push`
 3. `sleep 55` → `curl HTTP 200`
-4. wiki 同步：draft → `concepts/` → `index.md` 写入
 
 ## 主线程直接绕过的判定
 
@@ -52,7 +51,6 @@
 | 任务 | agent1 结果 | agent2 结果 | 主线程动作 |
 |------|------------|------------|-----------|
 | Claudian | 超时（32 API，无报告） | completed，但写错内容（Claude Code CLI） | 主线程直接重建 20260709-claudian.html → HTTP 200 |
-| llm_wiki v0.6 | 超时（32 API，无报告） | 未派 | 主线程待补 |
 | Seedance Prompt Skill | 超时（运行中） | 未派 | 待 agent1 结果回来后继续 |
 
 ## 两阶段 vs 并行双轨选择

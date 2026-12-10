@@ -28,7 +28,6 @@
 6. 验收：curl 关键词 200 + 图片 200
    curl -sI "https://ccwq.github.io/infocard-pub/assets/img/<project>/xxx.png" | head -1
 
-7. Wiki 更新（如需要）
 ```
 
 ## 图片验收命令（批量）

@@ -13,7 +13,6 @@
 - 先把 4 个页面一次性写完，再统一补 meta，最后只跑一轮 `npm run build && npm run verify`。
 - 390px 检查可以批量做，但每张卡都要单独确认 `HTTP 200`。
 - Pages 验收按每个 slug 逐个 curl，不要只看 `_index.yaml` 的总条数。
-- wiki 同步要先核对 raw / concept 的最终文件名，再 `git add`；不要拿旧文件名继续提交。
 - `index.md` 追加新条目时，先用 `search_files` / `read_file` 找到稳定锚点，再改整段，避免 partial patch 锚点不准。
 
 ## 这次踩到的坑
@@ -25,5 +24,4 @@
 ## 复用提示
 
 - 如果同一轮要发 3 张以上卡，优先先收集所有来源事实，再批量写 HTML/meta。
-- 批量发布的最低验收单位是“单卡 HTML + 单卡 meta + 对应 wiki raw + concept + Pages HTTP 200”。
-- 发布完成后，wiki 的 `index.md` 与 `log.md` 要一次性更新，不要分批留下半同步状态。
+- 批量发布的最低验收单位是“单卡 HTML + 单卡 meta + Pages HTTP 200”。

@@ -165,7 +165,6 @@ For a multi-card release:
 5. Apply per-card conditional visual gates before push.
 6. Make one content commit and one push for the batch unless a repository rule requires otherwise.
 7. Verify each public HTML identity, public index slug/path, and final sidecar timestamp.
-8. Run Wiki as a separate explicitly requested state and report it independently.
 
 ## Efficiency metrics to record
 

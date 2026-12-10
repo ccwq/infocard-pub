@@ -134,7 +134,7 @@ Use cache-busting and retry Pages propagation at 10s, 30s, and 60s. HTTP 200 alo
 - [ ] Build, verify, taxonomy, and leak gates passed.
 - [ ] Staged diff contains only the batch release scope and generated indexes.
 - [ ] Public detail/index/home fingerprints and visual evidence passed.
-- [ ] No unauthorized worktree/clone (per `AGENTS.md`), no detached HEAD, force-push, cleanup, or automatic Wiki sync occurred.
+- [ ] No unauthorized worktree/clone (per `AGENTS.md`), no detached HEAD, force-push, or cleanup occurred.
 
 ## Ownership rule
 

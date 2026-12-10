@@ -1,4 +1,4 @@
-# 完整信息卡发布流程（Research → Build → Verify → Wiki 同步）
+# 完整信息卡发布流程（Research → Build → Verify → 发布验收）
 
 > 来源：2026-07-07 pocket-tts infocard 实测完整 pipeline
 > 适用：首次发布全新卡（不是刷新已有卡）
@@ -70,24 +70,6 @@ with sync_playwright() as p:
     browser.close()
 ```
 
-### 6. Wiki 同步（强制，不询问）
-Wiki 路径：`/home/ccwq/hehome/hermes-data/home/wiki/`
-
-需要创建/更新的文件：
-| 文件 | 内容 |
-|------|------|
-| `raw/articles/<date>-infocard-<slug>.md` | 完整文章版内容 |
-| `concepts/<slug>.md` | 概念速查页 |
-| `index.md` | 更新总页数（+1）|
-| `log.md` | 追加日志记录 |
-
-```bash
-cd /home/ccwq/hehome/hermes-data/home/wiki
-git add raw/articles/<date>-infocard-<slug>.md concepts/<slug>.md index.md log.md
-git commit -m "feat: add <slug> wiki"
-git push origin main
-```
-
 ## 关键陷阱
 
 ### P1: `updated` 字段缺失
@@ -99,10 +81,6 @@ git push origin main
 - **现象**：`KeyError: 'stargazers_count'`
 - **降级**：使用 raw README + shield.io 提取数据
 
-### P3: Wiki push 时 index.lock
-- **现象**：`error: unable to resolve .../.git/index.lock`
-- **修复**：`rm -f /path/to/wiki/.git/index.lock`
-
 ## 典型耗时
 | 步骤 | 耗时 |
 |------|------|
@@ -113,5 +91,4 @@ git push origin main
 | Pages 部署 | 20-90s |
 | HTTP 200 验收 | 5-30s |
 | 390px 截图 | 10-20s |
-| Wiki push | 5-15s |
 | **总计** | **约 5-10 分钟** |

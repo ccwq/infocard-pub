@@ -22,7 +22,7 @@ When the task is a **single self-contained infocard** (one slug, user-provided c
 - Multiple cards to produce in parallel (batch scenario)
 - External research requires browser/CDP/extended web scraping
 - User provided only a URL/repository link, not content
-- Task involves cross-repo operations or wiki sync in the same turn
+- Task involves cross-repo operations in the same turn
 
 ## Mid-rebase worktree behavior (empirical)
 

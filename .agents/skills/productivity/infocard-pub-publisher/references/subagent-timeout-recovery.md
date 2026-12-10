@@ -4,7 +4,7 @@
 
 - 超时阈值：600s
 - 子智能体通常在 14-26 次 API 调用后超时
-- **即使超时，HTML/meta 文件通常已写好**（常见卡点：git push 或 wiki push）
+- **即使超时，HTML/meta 文件通常已写好**（常见卡点：git push）
 - API 调用 ≥ 15 次的超时：文件通常已完整；< 5 次的超时：需要重新调研
 
 ## 超时后接管三步
@@ -13,7 +13,7 @@
 1. 检查文件: ls docs/2026070x-{slug}*
 2. 检查 git:  git log --all --oneline | grep {slug}
 3. 判断情况:
-   ├── 已在 origin/main → 验收 + wiki sync
+   ├── 已在 origin/main → 验收
    ├── 本地有 commit 未 push → node scripts/build-site.js && push
    └── 文件未写 → 用户决定
 ```
@@ -93,7 +93,7 @@ git push origin main
   ↓
 文件存在？ ─否→ 用户决定是否重试
   ↓是
-commit 在 origin/main 历史中？ ─是→ 验收 + wiki sync
+commit 在 origin/main 历史中？ ─是→ 验收
   ↓否
 commit 在本地但未 push？
   ├─ git diff 干净 + 文件存在 → git add -u && commit && push

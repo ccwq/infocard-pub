@@ -12,7 +12,6 @@ A card is complete only after these surfaces are verified and reported separatel
 4. **Images**: every embedded local asset returns HTTP 200; for browser rendering, key images have `complete=true` and non-zero natural dimensions.
 5. **Mobile**: 390px viewport has no horizontal overflow (`bad=[]`, `scrollWidth <= innerWidth` or equivalent safe value).
 6. **Repo cleanliness**: `git status --short` is empty after push.
-7. **Wiki sync gate**: for high-value cards, raw/page/index/log are written and committed.
 
 If a local preview server remains running, report it as a cleanup item only; it does not invalidate public completion.
 
@@ -23,7 +22,7 @@ Do not answer from memory. Re-check the homepage surface:
 - Open homepage with cache-busting query.
 - Search the card title or stable keyword.
 - Confirm title + link and, if visible, card count / last update / time.
-- Then answer: detail page + homepage discoverability + index + git/wiki status.
+- Then answer: detail page + homepage discoverability + index + git status.
 
 ## Time-window card count audit
 

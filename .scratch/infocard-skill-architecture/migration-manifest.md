@@ -13,7 +13,7 @@ Status: project tree verified locally; global migration and Hermes discovery rem
 
 - Enumerated canonical global candidates: 52 unique names across 54 source directories.
 - Existing project-local skills retained: 9.
-- Final project-local skills: 57 unique canonical names (9 retained + 48 migration records; no canonical-name overlap remains in the project tree).
+- Final project-local skills: 56 unique canonical names (9 retained + 47 migration records; no canonical-name overlap remains in the project tree).
 - Duplicate canonical sources merged: `infocard-metadata-provenance`, `infocard-q-style`.
 - Global-source removal: unverified here; the specified `/home/ccwq/hehome/hermes-data/skills` root is not available from this environment.
 - Remaining global infocard canonical skills: unverified here; verify from the qbox/Hermes environment before treating `infocard-router` as the only remaining canonical skill.
@@ -64,7 +64,6 @@ Status: project tree verified locally; global migration and Hermes discovery rem
 | `infocard-visual-evidence-grounding` | `/home/ccwq/hehome/hermes-data/skills/infocard-styles/infocard-visual-evidence-grounding` | `.agents/skills/infocard-styles/infocard-visual-evidence-grounding` | `move` | 1 retained | unverified | composed project support | local PASS; global unverified |
 | `infocard-visual-pass-loop` | `/home/ccwq/hehome/hermes-data/skills/productivity/infocard-visual-pass-loop` | `.agents/skills/productivity/infocard-visual-pass-loop` | `move` | 3 retained | unverified | composed project support | local PASS; global unverified |
 | `infocard-white-purple-style` | `/home/ccwq/hehome/hermes-data/skills/content/infocard-white-purple-style` | `.agents/skills/infocard-styles/infocard-white-purple-style` | `move` | 0 retained | unverified | composed project support | local PASS; global unverified |
-| `infocard-wiki-coverage` | `/home/ccwq/hehome/hermes-data/skills/knowledge-management/infocard-wiki-coverage` | `.agents/skills/knowledge-management/infocard-wiki-coverage` | `move` | 0 retained | unverified | direct project target | local PASS; global unverified |
 | `infocard-wood-style` | `/home/ccwq/hehome/hermes-data/skills/content/infocard-wood-style` | `.agents/skills/infocard-styles/infocard-wood-style` | `move` | 2 retained | unverified | composed project support | local PASS; global unverified |
 | `infocard-x-content-tracing` | `/home/ccwq/hehome/hermes-data/skills/productivity/infocard-x-content-tracing` | `.agents/skills/productivity/infocard-x-content-tracing` | `move` | 0 retained | unverified | composed project support | local PASS; global unverified |
 | `social-source-boundary` | `/home/ccwq/hehome/hermes-data/skills/content/social-source-boundary` | `.agents/skills/content/social-source-boundary` | `move` | 1 retained | unverified | composed project support | local PASS; global unverified |

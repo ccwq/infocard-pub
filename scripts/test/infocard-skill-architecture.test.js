@@ -88,8 +88,8 @@ test('mobile migration manifest and references contain no deleted entry or publi
    * 防回归：避免删除目录后在清单或历史 recipe 中留下可执行尾巴。
    */
   const manifest = fs.readFileSync(MANIFEST, 'utf8');
-  assert.match(manifest, /Final project-local skills: 57 unique canonical names/);
-  assert.match(manifest, /48 migration records/);
+  assert.match(manifest, /Final project-local skills: 56 unique canonical names/);
+  assert.match(manifest, /47 migration records/);
   const retainedSection = manifest.split('## Merge details', 1)[0];
   for (const deleted of ['infocard-mobile-rendering-verification', 'infocard-responsive-layout', 'infocard-css-recovery', 'infocard-html-structure-debug', 'infocard-grid-stripe-collapse']) {
     assert.doesNotMatch(retainedSection, new RegExp('\\`' + deleted + '\\`'));

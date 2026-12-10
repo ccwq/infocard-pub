@@ -72,10 +72,9 @@ Completion criterion: the bundle contains public URLs, timestamps, identity/cont
 After public verification:
 
 1. Update only the formal card sidecar with Protocol v3 release_audit fields.
-2. Load audit-sidecar-gate.md and verify YAML, required fields, content-commit SHA, HTML/manifest hashes, visual/Wiki states, and the exact one-file staged set.
+2. Load audit-sidecar-gate.md and verify YAML, required fields, content-commit SHA, HTML/manifest hashes, visual state, and the exact one-file staged set.
 3. Create and push the audit-only commit. Record both commit IDs in the bundle.
 4. If audit integration fails after Pages is public, preserve the Pages state and record AUDIT_PENDING.
-5. If Wiki was requested, report its independent state after Pages; Wiki failure never rolls back Pages.
 
 Completion criterion: the audit sidecar passes and the audit commit is pushed, or the bundle truthfully records AUDIT_PENDING after a successful Pages release.
 
@@ -92,4 +91,3 @@ Do not create, list, remove, or clean alternate checkouts as part of this skill.
 - Never use unrestricted directory copies or git add -A for release scope.
 - Never force-push, alter unrelated user changes, or turn VISUAL_PENDING into a visual pass.
 - Never delete retained .docs authoring material during publish or closeout.
-- Never start Wiki automatically; it must be requested by the task.

@@ -13,17 +13,15 @@ Use this when the user says things like:
    - Keep the original structure intact.
    - Only add the requested back matter, addendum, or end sections.
    - Do not silently rework earlier conclusions unless the user asked for a rewrite.
-4. **Sync the paired knowledge artifacts** when the card is high-value:
+4. **Sync the paired artifacts** when the card is high-value:
    - public infocard HTML
-   - wiki query page
-   - wiki raw record
+   - same-directory Markdown report
 5. **Preserve the user’s requested emphasis order**.
    - Example from this session: stability/maintenance first, price second, comfort third.
 6. **Verify the landing point** by re-reading the edited tail or checking the exact inserted section title.
 
 ## Common pitfalls
 - Replacing the whole page when the user only asked for an appendix.
-- Forgetting to update wiki/query/raw after changing the public card.
 - Editing the wrong ending block because the HTML has multiple notes or tips sections.
 - Turning a scoped append request into a strategy rewrite.
 

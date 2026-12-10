@@ -385,7 +385,7 @@ author: "author"
 
 ## 坑点
 
-- `references/redswiss-github-research-wiki-sync.md` — GitHub API 调研四源并行模式、Zvec 调研数据样本、Wiki sync 流程与 git add 顺序陷阱
+- `references/redswiss-github-research-wiki-sync.md` — GitHub API 调研四源并行模式、Zvec 调研数据样本、发布前查重与 git add 顺序陷阱
 - `references/awesome-design-md-redswiss-pattern.md` — 2026-07-08 VoltAgent/awesome-design-md 卡片版式创新：src-grid（品牌分类网格）、use-flow（三步操作流）、compare（左右对比）；含 anti-pattern 修正：redswiss 允许使用 `--blue/--green/--purple/--orange` CSS 变量作为 badge pill，但不得引入这些变量定义以外的蓝/绿/橙/黄色
 - `references/event-retro-redswiss-pattern.md` — event/policy retro layout for redswiss cards (hero + metrics + stance blocks + impact matrix + action).
 - `references/redswiss-rebuild-verification-20260616.md` — release-grade RedSwiss DOM audit: 390px overflow, min font >= 11.2px, image natural sizes, and literal `--blue` token check.
@@ -434,10 +434,10 @@ updated: "2026-06-07 15:18:25"  # 必须加，防止 CI verify 失败
 - `.sec-body` 内可包含 `.cli-grid`、`.stats`、`.code-block` 等子组件
 - `.pills` 和 `.cli-grid` 的 gap 不同：pills 用 6px，cli-grid 用 8px
 
-### ⚠️ Git Add 顺序陷阱（Wiki Sync 坑 · 2026-07-07）
+### ⚠️ Git Add 顺序陷阱（2026-07-07）
 
-Wiki 新文件必须先 `git add` 再 `git commit`，否则 commit 不包含新文件。验证：`git status` 必须干净。详见 `references/redswiss-github-research-wiki-sync.md`。
+新文件必须先 `git add` 再 `git commit`，否则 commit 不包含新文件。验证：`git status` 必须干净。详见 `references/redswiss-github-research-wiki-sync.md`。
 
 ## Active theme adapter contract
 
-Implements `infocard-theme-contract@1` as a visual-only adapter. The Git/Wiki/publishing instructions above are deprecated compatibility guidance; use `infocard-publish-pipeline` for delivery.
+Implements `infocard-theme-contract@1` as a visual-only adapter. The Git/publishing instructions above are deprecated compatibility guidance; use `infocard-publish-pipeline` for delivery.

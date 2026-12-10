@@ -28,7 +28,7 @@ A role instruction such as “author does not Git/publish” limits only that ro
 
 - First Pages 404 after push: `DEPLOYING`; retry with cache busting and bounded backoff.
 - If static responsive checks and HTTP smoke pass but screenshot evidence cannot be collected, use `VISUAL_PENDING`; record the missing evidence and reason. Do not call it visual PASS.
-- Pages success does not erase outstanding visual or Wiki work. Persist each independently in release audit / closeout state.
+- Pages success does not erase outstanding visual work. Persist each independently in release audit / closeout state.
 
 ## Anti-patterns
 

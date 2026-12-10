@@ -1,15 +1,8 @@
-# Rebuild + Wiki Sync Workflow
+# Rebuild Workflow
 
 > Session-validated pattern: 2026-06-28 (Camoufox rebuild)
 
 ## When rebuild triggers wiki sync
-
-| Rebuild type | Wiki sync required? |
-|---|---|
-| Visual retheme only (colors/CSS, same content) | Optional |
-| Audience/focus change (generic → Hermes users) | **Required** |
-| New major section added | Required |
-| `updated` timestamp changed | Optional |
 
 ## Standard rebuild sequence
 
@@ -44,21 +37,7 @@ curl -sI "https://ccwq.github.io/infocard-pub/docs/<slug>.html"  # HTTP 200
 # 11. Verify title via raw (GitHub CDN caches titles 1-3 min)
 curl -s "https://raw.githubusercontent.com/ccwq/infocard-pub/main/docs/<slug>.html" | grep '<title>'
 
-# 12. Wiki sync (if audience/focus changed)
-#     → concepts/<slug>.md: update summary, change description
-#     → index.md: update the entry description
-#     → log.md: append rebuild record
 ```
-
-## Wiki sync for rebuild (audience change)
-
-When rebuilding changes the target audience (e.g., Camoufox: generic → Hermes Agent users):
-
-1. **concepts/<slug>.md**: Update the first paragraph and "一句话定位" to reflect new audience
-2. **index.md**: Update the card's one-line description
-3. **log.md**: Append rebuild record (not a new card, a rebuild)
-
-Do NOT create a new `raw/` file for a rebuild — the raw source is the same repo URL. Just update the existing wiki concept page.
 
 ## GitHub CDN title verification delay
 
@@ -89,7 +68,6 @@ Rebuilding means "rebuild based on latest data", not "rewrite old card with same
 - Old: paper style, generic users, 9.4K Stars, `github.com/daijro/camoufox`
 - New: darkblue, Hermes Agent users, updated meta.yaml `date: 2026-06-28 02:50:00`
 - New sections: Playwright/CDP integration, MCP toolchain, Hermes workflows
-- Wiki synced: concepts/camoufox-anti-detect-browser.md updated
 - Commit: 58e7b02
 
 **Open Lovable rebuild (2026-06-28):**
@@ -106,4 +84,4 @@ When using `delegate_task` to parallelize card writing:
 - **Problem**: parent and child agents may both write the same file simultaneously
 - **Warning signal**: `write_file` returns `"file was modified by sibling subagent"` or similar
 - **Handling**: `read_file` the current file first, then write; if child already updated it, prefer child's version
-- **Prevention**: do NOT parallel-write the same slug from parent + child; parent handles push/wiki sync, child only writes HTML/meta
+- **Prevention**: do NOT parallel-write the same slug from parent + child; parent handles push, child only writes HTML/meta

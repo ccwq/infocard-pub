@@ -18,9 +18,9 @@
 ## 实测案例（2026-07-14）
 
 ```
-目标：/home/ccwq/hehome/hermes-data/home/wiki/raw/articles/2026-07-14-infocard-mattpocock-skills-v12.md
+目标：/home/ccwq/hehome/hermes-data/home/notes/2026-07-14-example.md
 错误调用（少了一层 home）：
-  write_file path="hehome/hermes-data/home/wiki/raw/articles/..." → 实际写到 /home/ccwq/hehome/hermes-data/home/...
+  write_file path="hehome/hermes-data/home/notes/..." → 实际写到 /home/ccwq/hehome/hermes-data/home/...
 ls 找不到：No such file or directory
 ```
 
@@ -29,7 +29,7 @@ ls 找不到：No such file or directory
 当文件 `write_file` 成功但 `ls` 找不到时：
 
 ```bash
-find ~/hehome -name "2026-07-14-infocard-mattpocock-skills-v12.md" 2>/dev/null
+find ~/hehome -name "2026-07-14-example.md" 2>/dev/null
 ```
 
 ## 解法

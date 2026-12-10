@@ -17,7 +17,6 @@
   - `kind: source_url`：必须给可访问来源 URL；
   - `kind: user_provided`：记录用户提供的原创文案/素材；
   - `kind: internal`：记录仓库内既有事实包或资产。
-- raw Wiki 目标路径。
 
 `high_value: true` 时，额外要求知识页、index、log 目标；普通卡不因缺少这些派生产物阻断。
 
@@ -25,11 +24,11 @@
 
 ```text
 agent1：准备并校验 bundle
-agent2：只消费 PASS bundle 写 HTML/meta/Wiki 草稿，并运行本地内容/结构门禁
-主线程：复验、build、索引、提交/推送、公网/移动端/Wiki 验收，以及最小恢复
+agent2：只消费 PASS bundle 写 HTML/meta，并运行本地内容/结构门禁
+主线程：复验、build、索引、提交/推送、公网/移动端验收，以及最小恢复
 ```
 
-- agent1 不写 HTML/meta/Wiki，不 build/commit。
+- agent1 不写 HTML/meta，不 build/commit。
 - agent2 不再调研、下载素材或扩大范围。
 - agent2 在主仓库共享工作区写入；其运行期间主线程只读。
 - 仅 agent2 已完成、明确失败或超时后，主线程才检查文件与 Git 状态并接管。

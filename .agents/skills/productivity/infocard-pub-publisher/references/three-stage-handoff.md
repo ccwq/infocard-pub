@@ -5,7 +5,7 @@
 ## 1. 产物契约
 
 ### agent1（调研）
-- 只做核验，不写 HTML / meta / wiki。
+- 只做核验，不写 HTML / meta。
 - 产出一个过程文件，必须返回**绝对路径**。
 - 过程文件必须显式区分：已核实 / 未核实 / 存疑。
 
@@ -41,4 +41,3 @@ agent2 可能把近邻主题写错，例如把“Obsidian 插件”写成“Clau
 - slug 与主体一致
 - meta 的 `date/updated` 使用当前 Asia/Shanghai 时间戳
 - `desc` 单行纯文本
-- wiki 草稿只写 draft，不碰 index

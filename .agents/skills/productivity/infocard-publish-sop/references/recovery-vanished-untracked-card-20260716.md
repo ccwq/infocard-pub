@@ -2,7 +2,7 @@
 
 ## Trigger
 
-A previous run reported that a card's HTML, metadata sidecar, and asset manifest had been written, but a later shared-worktree inspection found none of those paths. The research facts, bundle, and Wiki draft still existed as untracked files.
+A previous run reported that a card's HTML, metadata sidecar, and asset manifest had been written, but a later shared-worktree inspection found none of those paths. The research facts and bundle still existed as untracked files.
 
 ## Verified recovery path
 

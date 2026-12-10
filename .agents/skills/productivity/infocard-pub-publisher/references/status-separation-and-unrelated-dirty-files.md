@@ -8,7 +8,7 @@ When finishing an infocard publish task, separate **target deliverable status** 
 - Do report the stray file explicitly as a separate follow-up item or ambient risk.
 
 ## Practical reporting pattern
-1. Card result: published / verified / wiki synced.
+1. Card result: published / verified.
 2. Ambient state: mention any unrelated dirty files.
 3. Action needed: either ignore, stash, or clean up if the user asked for a pristine worktree.
 

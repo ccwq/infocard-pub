@@ -34,14 +34,14 @@ Publisher → 主 checkout manifest promotion → visual gate → build/verify �
 - 只调研与核验；
 - 输出 `.docs/<run-id>/<slug>/research.md` 与 `facts.json`；
 - 必须包含主体、用户原始材料、来源、事实状态、推荐标题/slug、禁止混淆对象和 evidence gaps；
-- 不写 HTML、sidecar、manifest、Wiki、Git 或正式 `docs/`。
+- 不写 HTML、sidecar、manifest、Git 或正式 `docs/`。
 
 ### Author
 
 - 基于 `.docs` 研究 handoff 写 `.docs/<run-id>/<slug>/card.html`、`card.html.meta.yaml`、`promotion-manifest.json` 和视觉证据；`theme-decision.json` 必须由主题分配阶段在 Author 启动前生成并冻结，Author 只读取和校验，不得创建、修改或回退主题；委派上下文不得预选具体主题；
 - 主题由 `infocard-theme-assignment` 唯一决定；Author 只读取并校验该 JSON，不生成候选、排序或第二套主题规则。sidecar 的 `style` 使用同一 registered bare slug（必要时按 canonical normalization 校验）。
 - 存疑项保持明确标记，不擅自升级为确定事实；
-- 不调研、不 build、不 commit/push、不写正式 `docs/`/`assets/`，不写 Wiki。
+- 不调研、不 build、不 commit/push、不写正式 `docs/`/`assets/`。
 
 ### Publisher
 
@@ -70,7 +70,7 @@ Publisher → 主 checkout manifest promotion → visual gate → build/verify �
 
 每张卡必须分别报告：`.docs` 路径、manifest mapping、local visual、build/static、main commit、public HTTP/index、public visual 与终态。HTTP 200、CI、build 或子智能体 summary 均不能单独视为完成。
 
-不自动同步 Wiki；只有用户明确要求时才将 Wiki 作为额外阶段。
+不执行任何仓库外的额外沉淀阶段；只有用户明确要求时才增加额外阶段。
 
 ## 选择指南
 

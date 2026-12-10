@@ -3,18 +3,16 @@
 ## 适用场景
 
 用户提供了完整调研过程记录文件（路径格式 `/tmp/infocard-process-YYYYMMDD-HHMMSS.md`），
-且明确说"只写 HTML + meta + wiki 草稿，**不做 build/commit/push**"。
+且明确说"只写 HTML + meta，**不做 build/commit/push**"。
 
 ## 完整工作流
 
 ```
 用户 → /tmp/infocard-process-YYYYMMDD-HHMMSS.md + "不做 build/commit/push"
   → 读取过程文件，提取核验结论
-  → 主线程直接写 3 个文件：
+  → 主线程直接写 2 个文件：
     1. docs/<slug>.html          （darkblue 主题，适合工具/开源/Agent 类）
     2. docs/<slug>.html.meta.yaml
-    3. wiki/raw/articles/<date>-infocard-<slug>.md   （WIKI_PATH 根）
-    4. wiki/concepts/<slug>.md   （WIKI_PATH 根）
   → 验证文件落盘（ls -lh）
   → 不执行 build / commit / push
 ```
@@ -86,25 +84,11 @@ version: 1.0.0
 
 **desc 必须是单行纯文本**，不允许换行符。若过程文件 desc 为多行，先压缩成一行。
 
-## Wiki 同步路径（基于 WIKI_PATH env）
-
-```
-WIKI_PATH = ~/hehome/hermes-data/home/wiki
-
-raw:       WIKI_PATH/raw/articles/<date>-infocard-<slug>.md
-concept:   WIKI_PATH/concepts/<slug>.md
-entity:    WIKI_PATH/entities/<slug>.md   （人物/事件类）
-```
-
-**不要**写到 `~/wiki/` 或不含 `hermes-data/home/wiki` 的路径。
-
 ## 不做 build/commit/push 时的产出验证
 
 ```bash
-# 验证 4 个文件全部落盘
-ls -lh docs/<slug>.html docs/<slug>.html.meta.yaml \
-  ~/hehome/hermes-data/home/wiki/raw/articles/<date>-infocard-<slug>.md \
-  ~/hehome/hermes-data/home/wiki/concepts/<slug>.md
+# 验证 2 个文件全部落盘
+ls -lh docs/<slug>.html docs/<slug>.html.meta.yaml
 ```
 
 验证通过后报告：文件路径 + 文件大小 + 无 build/commit/push 提示。

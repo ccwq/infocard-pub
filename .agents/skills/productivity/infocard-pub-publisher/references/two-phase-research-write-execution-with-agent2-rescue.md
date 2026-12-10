@@ -4,8 +4,8 @@
 
 用户明确指定三阶段：
 1. **agent1**：只调研（输出结构化报告/素材/事实核验），不写任何文件
-2. **agent2**：只写卡（基于 agent1 + 用户素材），只负责 HTML + meta.yaml + wiki 草稿
-3. **主线程**：build → verify → git add/commit/push → Pages 轮询 → HTTP 200 验收 → wiki index 最终同步
+2. **agent2**：只写卡（基于 agent1 + 用户素材），只负责 HTML + meta.yaml
+3. **主线程**：build → verify → git add/commit/push → Pages 轮询 → HTTP 200 验收
 
 ## 失败模式与处理
 
@@ -26,16 +26,16 @@
 - 处理：主线程直接用网络搜索补充关键事实 → 主线程直接写卡
 - 不重试 agent1
 
-### 模式D：heredoc/cat 写 wiki 文件被 cron 限制拦截
+### 模式D：heredoc/cat 写文件被 cron 限制拦截
 - `cat > file <<'EOF'` / `terminal` heredoc 被 cron 安全策略拦截
-- 处理：用 `write_file` 写 wiki 草稿，terminal 只用于 build/git/curl
+- 处理：用 `write_file` 写文件，terminal 只用于 build/git/curl
 
 ## 关键原则（2026-07-09 固化）
 
 - 用户提供了完整内容 → 主线程直接推进，不等调研结果
 - 超时 = 正常事件，不等于失败
 - HTTP 200 = 最终判断标准
-- wiki 草稿用 write_file 写，不依赖 terminal heredoc
+- 正文文件用 write_file 写，不依赖 terminal heredoc
 - 内容写进 HTML ≠ 发布完成，必须验收公网 URL
 
 ## 实证案例

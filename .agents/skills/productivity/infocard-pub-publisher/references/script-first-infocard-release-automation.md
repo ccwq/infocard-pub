@@ -36,9 +36,9 @@ Only rendered image elements belong in the image gate:
 
 Do **not** treat CSS `url(...)` values as image failures in the image gate; those often point to fonts or decorative assets and need a separate asset audit if required.
 
-## Wiki coverage audit
+## Coverage audit
 
-A useful read-only audit compares `docs/**/*.meta.yaml` to wiki raw articles by URL/source URL and de-duplicates duplicate URLs per raw file. This is best kept as a diagnostic script, not an auto-write path.
+A useful read-only audit compares `docs/**/*.meta.yaml` against the published-card set by URL/source URL and de-duplicates duplicate URLs. This is best kept as a diagnostic script, not an auto-write path.
 
 ## Theme registration scaffold
 

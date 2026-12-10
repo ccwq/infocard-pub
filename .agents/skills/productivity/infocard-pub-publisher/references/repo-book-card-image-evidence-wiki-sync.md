@@ -1,4 +1,4 @@
-# Repo / book card: attached image as evidence + wiki sync
+# Repo / book card: attached image as evidence
 
 Use this pattern when the user gives a GitHub repo or book-like repository and also supplies an image, then asks to create/publish a card.
 
@@ -16,8 +16,6 @@ Use this pattern when the user gives a GitHub repo or book-like repository and a
 6. Use browser/CDP DOM checks to confirm the image is present and loaded.
 7. Commit + push the card repo.
 8. Wait for Pages propagation, then verify public `HTTP 200` and homepage search.
-9. For high-value cards, write wiki raw + concept/comparison/entity page, append log/index, commit, push, and verify remote HEAD matches local HEAD.
 
 ## Notes
 - For book/repo cards, the image usually carries semantic evidence, so keep it inside the content flow rather than isolating it as a hero-only decoration.
-- If the task explicitly asks for publication, wiki sync is part of completion for high-value cards.

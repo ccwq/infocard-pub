@@ -117,7 +117,7 @@ Completion criterion: the bundle contains current evidence for both viewports, a
 ## Boundaries
 
 - Never represent static DOM/CSS checks as visual PASS.
-- Do not install dependencies, run repository build/index generation, stage files, commit, push, or write Wiki.
+- Do not install dependencies, run repository build/index generation, stage files, commit, or push.
 - A card-file change invalidates visual evidence; the publisher must consume the latest bundle disposition only.
 
 ## CDP session reuse for visual evidence
@@ -142,7 +142,7 @@ This file supersedes ad-hoc research patterns and ensures social-media constrain
 
 - `references/primary-research-fact-pack-methodology.md` — upstream fact-gathering pipeline: source-priority ordering, verification checklist, structured output format, and narrative-angle guidance
 - `references/identity-preserving-multiview-card-boundaries.md` — 人物身份保持与多视角生成卡的来源优先级、术语边界、方案分层与验收清单；涉及 GPT Image、Gemini/Nano Banana、InstantID、PuLID 或 3D 脸部重建时先读。
-- `references/research-to-infocard-three-file-pattern.md` — three-artifact pipeline (HTML + meta.yaml + wiki.md) for declared fact bundles
+- `references/research-to-infocard-three-file-pattern.md` — multi-artifact pipeline (HTML + meta.yaml + note) for declared fact bundles
 - `references/VISUAL_GATE.md` — dual-viewport review record and defect handling
 - `infocard-publish-sop/references/infocard-publish-protocol-v3.md` — authoritative status and retry rules
 - `infocard-publish-sop/references/visual-infrastructure-failure.md` — use only when screenshot infrastructure fails

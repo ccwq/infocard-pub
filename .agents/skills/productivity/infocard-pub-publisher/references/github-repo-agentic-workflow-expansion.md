@@ -19,12 +19,11 @@ For agent/tool/workflow repos, expand the card around these axes:
 
 ## Publishing rule
 
-If the user explicitly asks to **publish** a repo card and the task is high-value, treat wiki sync as part of completion:
+If the user explicitly asks to **publish** a repo card, treat the full publish chain as part of completion:
 - raw page
 - concept/entity page
 - index.md update
 - log.md entry
-- verify the wiki repo was committed/pushed if it is under git
 
 ## Useful signals from the Ponytail session
 

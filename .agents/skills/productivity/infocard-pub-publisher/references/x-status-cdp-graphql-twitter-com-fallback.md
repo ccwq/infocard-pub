@@ -16,7 +16,7 @@ Use when publishing an infocard from an X/Twitter status URL and normal page DOM
    - `legacy.extended_entities.media` for media URLs
    - `core.user_results.result.core` for author name/screen name
    - `legacy` + `views.count` for interaction metrics
-4. Redact all credential-like strings in logs and reports. Never write cookies, CSRF tokens, Bearer tokens, or connection strings into reports, wiki, cards, or summaries.
+4. Redact all credential-like strings in logs and reports. Never write cookies, CSRF tokens, Bearer tokens, or connection strings into reports, cards, or summaries.
 5. If `pbs.twimg.com` media download fails but GraphQL returned a media URL and dimensions, do not hotlink the image. Either use a locally captured screenshot/vision evidence or create a local explanatory/redrawn asset and explicitly note that the original media URL was captured but not downloaded.
 
 ## Minimal extraction fields

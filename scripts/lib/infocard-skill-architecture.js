@@ -21,7 +21,7 @@ const REQUIRED_ROUTES = {
     'visual-review-orchestration',
   ],
   publish: ['infocard-pub-publisher', 'infocard-build-and-deploy'],
-  metadata: ['infocard-metadata-provenance', 'infocard-wiki-coverage'],
+  metadata: ['infocard-metadata-provenance'],
 };
 
 function skillName(file) {

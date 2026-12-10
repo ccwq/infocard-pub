@@ -1,4 +1,4 @@
-# infocard-redswiss · GitHub Research & Wiki Sync Reference
+# infocard-redswiss · GitHub Research Reference
 
 ## GitHub API Research Pattern（2026-07-07）
 
@@ -48,21 +48,13 @@ print(text[:3000])
 | 最新版本 | v0.5.0（2026-06-12）|
 | Topics | rag, llm-memory, local, vector-database, hnsw, diskann, fts |
 
-## Wiki Sync 流程（2026-07-07）
-
-### 发布前检查
+## 发布前检查（2026-07-07）
 
 ```bash
-# 查是否已有条目（避免重复）
-find /home/ccwq/hehome/hermes-data/home/wiki -name "*<slug>*" 2>/dev/null
-grep -n "<Name>" /home/ccwq/hehome/hermes-data/home/wiki/index.md
+# 查是否已有同题卡片（避免重复）
+ls docs/*<slug>* 2>/dev/null
+grep -n "<Name>" _index.yaml
 ```
-
-### Wiki 三文件写入
-
-1. **raw/article**：`raw/articles/YYYY-MM-DD-infocard-<slug>.md`
-2. **概念/实体页**：`concepts/<slug>.md` 或 `entities/<slug>.md`
-3. **更新 index.md**：grep 现有条目 → patch 描述行
 
 ### ⚠️ Git Add 顺序陷阱
 
@@ -70,6 +62,6 @@ grep -n "<Name>" /home/ccwq/hehome/hermes-data/home/wiki/index.md
 
 ```bash
 git add new_file1.md new_file2.md existing_modified_file.md
-git commit -m "wiki: ..."
+git commit -m "docs: ..."
 git status  # 确认干净
 ```

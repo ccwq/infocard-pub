@@ -1,6 +1,6 @@
 # 三阶段过程文件发布检查清单
 
-适用场景：用户要求“agent1 只调研 -> 输出 `/tmp/infocard-process-YYYYMMDD-HHmm.md` -> agent2 只写卡 -> 主线程 build/verify/push/验收/wiki”的流程。
+适用场景：用户要求“agent1 只调研 -> 输出 `/tmp/infocard-process-YYYYMMDD-HHmm.md` -> agent2 只写卡 -> 主线程 build/verify/push/验收”的流程。
 
 ## 发布前核验
 1. 先确认 agent1 过程文件真实存在，路径为 `/tmp/infocard-process-*.md`。
@@ -21,11 +21,9 @@
 3. `git add/commit/push`
 4. Pages 轮询（失败重试 3 次：10s / 30s / 60s）
 5. HTTP 200 验收
-6. wiki index 最终同步
 
 ## 常见失败模式
 - agent2 跑题：主体写错成相邻项目名
 - 文件路径漂移：写到镜像目录或错误仓库
 - meta 缺 `updated`
 - `git push` 成功但 Pages 还没就绪，导致首次 HTTP 404
-- wiki 草稿存在但 index 未同步

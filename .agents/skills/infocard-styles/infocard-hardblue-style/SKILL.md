@@ -205,7 +205,6 @@ author: "author"
 - 标题优先保留项目名 + 受众 + 用途，避免过度抽象化
 - slug 优先遵循过程文件推荐值，除非与仓库已有命名冲突
 - 如果用户要求“写信息卡（agent2）”，默认把任务视为“基于过程文件直接出稿”，而不是重新调研
-- 需要保留一份简短的 wiki/raw 记录时，可同步生成一份轻量草稿，便于后续知识页整理
 
 相关细节见：`references/process-file-card-authoring.md`
 相关细节见：`references/worktree-draft-pattern.md`（草稿阶段用独立 worktree 隔离，不污染 main）

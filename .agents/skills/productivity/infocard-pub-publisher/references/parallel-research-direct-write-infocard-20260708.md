@@ -46,12 +46,7 @@
 
 6. 验收：curl HTTP 200 + 关键词
 
-7. Wiki 同步（CLAUDE.md 要求：高价值卡必须同步）
-   - raw/articles/2026-MM-DD-infocard-<slug>.md
-   - concepts/<slug>.md 或 entities/<slug>.md
-   - 更新 wiki/index.md（追加一条）
-
-8. 报告完成（含公网 URL + commit SHA + wiki commit）
+7. 报告完成（含公网 URL + commit SHA）
 ```
 
 ## 子智能体调研路径
@@ -68,24 +63,6 @@ tasks:
 输出：调研报告（稍后汇入会话）
 ```
 
-## Wiki 同步 SOP（发布完成后必须做）
-
-```bash
-# 1. 创建 raw 记录
-mkdir -p /home/ccwq/hehome/hermes-data/home/wiki/raw/articles
-# → raw/articles/2026-MM-DD-infocard-<slug>.md
-
-# 2. 创建知识页（concepts/ 或 entities/）
-# → concepts/<slug>.md 或 entities/<slug>.md
-
-# 3. 更新 wiki/index.md（追加一条）
-# → 在适当分类下追加 entry
-
-# 4. 不需要 git push（wiki 在本地，不影响 infocard-pub 发布闭环）
-```
-
-**重要**：Wiki 同步是发布闭环的必要步骤，CLAUDE.md 明确"wiki 同步失败 = 发布未完成"。
-
 ## 子智能体结果返回时机的处理规则（2026-07-08 实测）
 
 子智能体派出去后，主智能体继续写卡、build、push 都不等它。
@@ -94,11 +71,11 @@ mkdir -p /home/ccwq/hehome/hermes-data/home/wiki/raw/articles
 
 | 情况 | 处理 |
 |------|------|
-| 子智能体补充了 HTML 之外的细节（例如更完整的 README 结构、竞品、风险提示） | 补 wiki / concepts / index，**不重新发布 HTML** |
+| 子智能体补充了 HTML 之外的细节（例如更完整的 README 结构、竞品、风险提示） | 补充到卡片正文，**不重新发布 HTML** |
 | 子智能体返回的信息与已发卡完全重合 | 直接忽略，不重复劳动 |
 | 子智能体超时 | 正常，主智能体已有足够信息完成发布 |
 
-**关键原则**：HTML 一旦发布就保持稳定，子智能体回来补充的是知识库，不是正文卡；如果要回写 HTML，必须由用户明确要求“重建/修正”。
+**关键原则**：HTML 一旦发布就保持稳定，子智能体回来补充的是待补内容，不是正文卡；如果要回写 HTML，必须由用户明确要求“重建/修正”。
 
 ## 已确认有效的组合（2026-07-08 实测）
 

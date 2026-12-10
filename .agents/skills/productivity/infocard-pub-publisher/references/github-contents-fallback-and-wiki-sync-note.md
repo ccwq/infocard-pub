@@ -1,6 +1,6 @@
-# GitHub repo source fallback + wiki sync note
+# GitHub repo source fallback
 
-Use when producing GitHub-repo infocards and syncing the result into LLM Wiki.
+Use when producing GitHub-repo infocards and direct raw fetches fail.
 
 ## Source collection fallback
 
@@ -20,17 +20,6 @@ If `raw.githubusercontent.com` or another direct raw fetch fails, do **not** sto
 ### Practical reason
 
 Some repos are readable through the GitHub API even when raw direct reads hit TLS/EOF/SSL failures. For this class of card, the API is not a fallback of last resort; it is a normal source channel.
-
-## Wiki sync sequence
-
-For high-value infocards, sync to LLM Wiki only after public verification passes.
-
-1. Write the raw article first.
-2. Write the concept/query/entity page that summarizes the card.
-3. Update `index.md`.
-4. Append a single log entry for the batch.
-5. Recompute any file digest/sha256 from the **final written raw file contents**, not from a pre-write draft or filename guess.
-6. Verify the wiki repo is clean and committed.
 
 ## Search tip
 

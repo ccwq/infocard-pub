@@ -25,7 +25,7 @@ curl -s -o /dev/null -w "%{http_code}" https://ccwq.github.io/infocard-pub/docs/
 
 - **文件不存在 + HTTP 404** → 才考虑重派或重写
 - **文件存在 + HTTP 404** → 不重派，主线程直接接手发布
-- **文件存在 + HTTP 200** → 已上线，只需核验索引 / wiki / 时间戳
+- **文件存在 + HTTP 200** → 已上线，只需核验索引 / 时间戳
 
 ## 接手步骤
 
@@ -53,12 +53,11 @@ curl -s -o /dev/null -w "%{http_code}" https://ccwq.github.io/infocard-pub/docs/
 6. **验收**
    - `curl` 目标页面 200
    - `_index.yaml` / 首页条目存在
-   - 需要时补 wiki
 
 ## 本次踩坑结论
 
 ### 1. 子智能体 timeout ≠ 没产出
-最常见真实状态是：**HTML 已写好，超时卡在 build / push / wiki / 截图**。不要因为 timeout 就重做内容。
+最常见真实状态是：**HTML 已写好，超时卡在 build / push / 截图**。不要因为 timeout 就重做内容。
 
 ### 2. meta 从零补写时最容易漏 `category`
 `title/desc/date/updated` 很容易想起来，但 `category` 是最容易漏掉、且 build 会硬挡住的顶层必填字段。
@@ -76,6 +75,5 @@ curl -s -o /dev/null -w "%{http_code}" https://ccwq.github.io/infocard-pub/docs/
 - build
 - push
 - 公网验收
-- wiki 同步
 
 因此发布链路更安全的默认分工仍然是：**子智能体调研+写卡，主线程接手 build/commit/push/验收**。

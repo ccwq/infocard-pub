@@ -52,7 +52,7 @@ After subagent returns:
 cp .docs/<run-id>/<slug>/card.html docs/<slug>.html
 cp .docs/<run-id>/<slug>/<slug>.html.meta.yaml docs/<slug>.html.meta.yaml
 npm run build
-# verify → leak → commit → push → sleep 50s → curl public URL → Wiki sync
+# verify → leak → commit → push → sleep 50s → curl public URL
 ```
 
 ## Theme Gate (mandatory before Step 2)

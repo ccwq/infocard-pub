@@ -6,7 +6,7 @@ Use this when publishing an infocard from an X/Twitter status URL and normal sou
 
 - Reading a public X post and using public readers is source collection.
 - Checking proxy variables, TUN/DNS behavior, TLS routing, or broad connectivity is **network/proxy diagnosis** and needs a separate explicit user authorization if the safety layer asks for it.
-- If blocked, stop at `source collection blocked`; do not create HTML/meta, build, push, or wiki-sync from a status ID alone.
+- If blocked, stop at `source collection blocked`; do not create HTML/meta, build, or push from a status ID alone.
 
 ## Direct-connection probe
 

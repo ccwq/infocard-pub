@@ -141,9 +141,9 @@ grep -o '"[a-z-]+":' theme/themes.json | grep -v 'version\|label\|capability\|st
 
 ---
 
-## H-1 · npm check-wiki-duplicate 被门禁拦截
+## H-1 · 查重命令被门禁拦截
 
-**症状**：命令超时未响应，或返回权限错误。
+**症状**：查重命令超时未响应，或返回权限错误。
 
 **临时绕行**（不依赖门禁白名单）：
 ```bash
@@ -151,8 +151,6 @@ grep -o '"[a-z-]+":' theme/themes.json | grep -v 'version\|label\|capability\|st
 grep -r "slug\|title" docs/*.html.meta.yaml | grep -i "<关键词>"
 grep -r "title:" docs/*.html.meta.yaml | grep -i "<关键词>"
 ```
-
-**长期解决**：向门禁 owner 申请将 `npm run check-wiki-duplicate` 加入只读命令白名单。
 
 ---
 
@@ -439,7 +437,7 @@ wc -c .docs/<run-id>/<slug>/card.html
 
 执行 `npm run build` 前，依次确认：
 
-- [ ] H-1 查重：若 `npm run check-wiki-duplicate` 超时 → 改手动 `grep` 查重
+- [ ] H-1 查重：若查重命令超时 → 改手动 `grep` 查重
 - [ ] H-3 截图：browser_cdp 必须用 `screenshot_path` 落盘，验证 `file` 命令确认完整
 - [ ] H-4 验收：vision_analyze 必须用绝对路径，禁止 base64
 - [ ] H-5 info-leak：card.html 中无裸 `status/<id>` 纯文本推文 ID（已外套 `<a href>` 链接形式则通过）

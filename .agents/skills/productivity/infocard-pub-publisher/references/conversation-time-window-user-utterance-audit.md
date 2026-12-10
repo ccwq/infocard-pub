@@ -15,7 +15,7 @@ Do not answer from git commits, card metadata, or compaction summaries alone. Th
 5. Separate three evidence layers in the answer:
    - exact user messages with exact timestamps
    - recovered user messages with uncertain timestamps
-   - artifact-derived context (commits/meta/wiki) that explains what likely happened but is not a user quote
+   - artifact-derived context (commits/meta) that explains what likely happened but is not a user quote
 6. If the user asked for "我说的话", list the literal utterances first. Put analysis/counts after the list, not before it.
 
 ## Pitfall

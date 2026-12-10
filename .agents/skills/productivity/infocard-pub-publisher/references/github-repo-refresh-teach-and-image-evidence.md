@@ -32,11 +32,6 @@ Use this pattern when refreshing an existing infocard for a GitHub repo whose so
    - public `HTTP 200`
    - image asset `HTTP 200`
    - homepage/_index search check
-6. Sync the wiki when this is a high-value card.
-   - Add a curated raw summary.
-   - Add or update the concept page.
-   - Commit/push the wiki changes.
-   - Do not declare the infocard publish complete until wiki sync is done.
 
 ## Pitfalls
 
@@ -59,6 +54,4 @@ Use this pattern when refreshing an existing infocard for a GitHub repo whose so
 ## Related files
 
 - `references/create-card-vs-publish-boundary.md`
-- `references/github-contents-fallback-and-wiki-sync-note.md`
-- `references/infocard-wiki-missing-backfill.md`
 - `references/mobile-font-and-image-dom-audit.md`

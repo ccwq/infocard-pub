@@ -21,7 +21,6 @@
 | Author 输出 | integration worktree | 独立 `author-stage/` |
 | Git 操作 | worktree → commit → push | **零 Git 操作** |
 | 公开验证 | Pages CDN 验收 | 不执行 |
-| Wiki 同步 | 可选 | 不执行 |
 
 ## 执行步骤
 

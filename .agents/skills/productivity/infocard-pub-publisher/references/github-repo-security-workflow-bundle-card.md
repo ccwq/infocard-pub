@@ -24,4 +24,3 @@ Use this pattern for GitHub repos that package a workflow system rather than a s
 
 ## Verification notes
 - For publish flows, verify the detail page, index inclusion, and homepage search after Pages deploy.
-- If the repo has an associated wiki, treat wiki sync as part of publish completion for high-value cards.

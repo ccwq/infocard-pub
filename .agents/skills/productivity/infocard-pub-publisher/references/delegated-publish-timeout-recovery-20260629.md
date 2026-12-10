@@ -14,8 +14,8 @@ A delegated publish subagent timed out after doing most of the work. The parent 
    - `git log --oneline -1`
    - `git ls-remote origin refs/heads/main`
 3. Check whether the card is already on GitHub Pages.
-4. Search the wiki repo for the slug/source URL before creating any new wiki pages.
-5. If the card already exists, **sync the wiki only** instead of generating a duplicate card.
+4. Search the published cards for the slug/source URL before generating a duplicate card.
+5. If the card already exists, **update the existing card** instead of generating a duplicate.
 
 ## Why this matters
 
@@ -25,6 +25,5 @@ Timeouts can happen after a successful commit/push but before the subagent retur
 
 - Published infocard commit exists locally and on origin
 - Public Pages URL returns `HTTP 200`
-- Wiki raw/concept pages exist and are pushed
 - Index/log updated
 - Worktrees are clean

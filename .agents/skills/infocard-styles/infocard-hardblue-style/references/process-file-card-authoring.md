@@ -9,4 +9,3 @@
 - Use the process file’s recommended slug unless it conflicts with existing repository naming conventions.
 - Keep the card’s angle aligned to the process file’s explicit positioning (e.g. tool/workflow vs research overview); do not invent a new narrative theme.
 - If the process file contains a "禁止混淆对象" or equivalent boundary list, surface those distinctions in the HTML body so readers can tell related tools apart.
-- A concise wiki/raw note can be generated alongside the card when the task is part of a larger research-to-publish flow.

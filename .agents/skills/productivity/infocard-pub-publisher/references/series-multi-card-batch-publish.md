@@ -36,10 +36,6 @@
 
 所有卡文件 + `_index.yaml` + `index.html` 一次 commit，避免碎片化 push。
 
-### 阶段五：Wiki 批量同步
-
-所有卡的 raw + concepts 文件并行写入。`index.md` 的 Concepts 区一次 patch 加入多条。`log.md` 一次追加所有记录。
-
 ### 验收策略
 
 - raw GitHub content（`raw.githubusercontent.com`）通常比 Pages 快 ~60s 先出现
@@ -51,5 +47,4 @@
 
 - **不要逐张问"先发哪张"**：用户已给出全部来源，默认按出现顺序依次执行。
 - **不要逐张 commit**：碎片化 commit 污染历史，应一次 commit 全量。
-- **Wiki index patch 方向**：在 Concepts 区**顶部**追加新系列条目，保持 newest-first 排序。
-- **commit hash 记录**：同一 commit hash 可记录多张卡，log 中合并记录即可。
+- **commit hash 记录**：同一 commit hash 可记录多张卡，提交信息中合并记录即可。

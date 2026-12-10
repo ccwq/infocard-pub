@@ -122,44 +122,9 @@ for slug in <slug-a> <slug-b>; do
 done
 ```
 
-### Phase 6 — Wiki 同步（串行）
+### Phase 6 — 逐张收口（串行）
 
-每张卡完成后独立同步：
-
-```bash
-WIKI_PATH="/home/ccwq/hehome/hermes-data/home/wiki"
-TS=$(TZ=Asia/Shanghai date "+%Y-%m-%d %H:%M:%S")
-
-# 卡 A
-mkdir -p "$WIKI_PATH/raw/articles" "$WIKI_PATH/concepts"
-cat > "$WIKI_PATH/raw/articles/<date>-infocard-<slug-a>.md" << 'EOF'
-# <Slug-A> 信息卡存档
-...
-EOF
-cat > "$WIKI_PATH/concepts/<slug-a>.md" << 'EOF'
----
-title: <Slug-A>
-...
-EOF
-
-# 卡 B
-cat > "$WIKI_PATH/raw/articles/<date>-infocard-<slug-b>.md" << 'EOF'
-...
-EOF
-cat > "$WIKI_PATH/concepts/<slug-b>.md" << 'EOF'
-...
-EOF
-
-# 统一追加日志
-LOG="$WIKI_PATH/log.md"
-echo "
-## $TS — <Slug-A> 信息卡
-- **卡：** <slug-a>
-- **公网：** https://ccwq.github.io/infocard-pub/docs/<slug-a>.html
-## $TS — <Slug-B> 信息卡
-- **卡：** <slug-b>
-- **公网：** https://ccwq.github.io/infocard-pub/docs/<slug-b>.html" >> "$LOG"
-```
+每张卡独立完成提交、推送与公网验收后，再处理下一张。
 
 ## 关键约束
 
@@ -168,7 +133,6 @@ echo "
 | 时间戳 | 每张卡用自己的 `TZ=Asia/Shanghai date` 时刻 |
 | commit 描述 | 每张卡单独 commit，方便 revert |
 | push 顺序 | 任意；Pages 会合并 |
-| wiki 同步 | 每张卡独立完成后再下一张 |
 | 临时目录 | 每张卡用自己的 `/tmp/<slug>-img/` |
 | `git add` | 只 stage 本次相关文件 |
 
@@ -179,4 +143,4 @@ echo "
 | 20260709-cachecloud-redis-cloud | sohutv/cachecloud (8,901★) | redswiss | 7 张（3.4MB）|
 | 20260709-aidekin-browser-ai | stfurkan/aidekin (4★) | darkblue | 2 张（156KB）|
 
-两张卡从采集到 wiki 同步总耗时约 8 分钟（两次 push + 两次 Pages 部署轮询）。
+两张卡从采集到公网上线总耗时约 8 分钟（两次 push + 两次 Pages 部署轮询）。

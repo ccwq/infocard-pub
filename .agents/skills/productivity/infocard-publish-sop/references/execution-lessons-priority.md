@@ -152,9 +152,9 @@ bundle 明确列出 HTML、meta、Markdown、assets/manifest。完成后主线�
 
 子智能体不硬编码最终发布时间。首页、sidecar、索引中的发布时间按内容 commit 时间或实际发布完成时间回填，并在 build 后检查一致性。
 
-### P2-5 Pages 与 Wiki 分开验收、分开报告
+### P2-5 Pages 独立验收、独立报告
 
-本地写出 Wiki 文件不等于同步完成。Wiki 只有在 raw、知识页、index、log 均存在，完成 commit/push 并核验远端后才能标记 `SYNCED`。Pages 成功不能推导 Wiki 成功。
+本地构建通过不等于发布完成。必须在 commit/push 完成并核验公网 HTTP 200 与关键词后，才能标记发布成功。
 
 ### P2-6 视觉验收复用专用 CDP tab
 
@@ -172,7 +172,7 @@ graph-paper 风格 Hero 右侧 SVG 节点图，节点文字使用等宽字体（
 
 ### P2-8 发布结束必须做残留清理
 
-停止临时 HTTP 服务，删除已确认无用的 worktree、辅助软链接和 scratch 文件；最后分别检查目标仓库与 Wiki 仓库的 `git status -sb`。只清理经确认的残留，不删除不明文件。
+停止临时 HTTP 服务，删除已确认无用的 worktree、辅助软链接和 scratch 文件；最后检查目标仓库的 `git status -sb`。只清理经确认的残留，不删除不明文件。
 
 ### P2-10 批量 Author 只交付结构化内容，禁止并发写完整 HTML
 

@@ -1,9 +1,9 @@
-# infocard-pub · GitHub Research + Wiki Sync 完整流水线（2026-07-07）
+# infocard-pub · GitHub Research 完整流水线（2026-07-07）
 
 ## 标准发布流程（8 步）
 
 ```
-调研 → 写卡 → 写 meta.yaml → 构建 → 发布 → HTTP 验收 → 截图 → Wiki 同步
+调研 → 写卡 → 写 meta.yaml → 构建 → 发布 → HTTP 验收 → 截图
 ```
 
 ### Step 1: 调研（4 源并行）
@@ -66,32 +66,6 @@ with sync_playwright() as p:
               wait_until='networkidle')
     page.screenshot(path='/tmp/<slug>-mobile.png', full_page=True)
     browser.close()
-```
-
-### Step 8: Wiki 同步
-
-**Wiki 根**：`/home/ccwq/hehome/hermes-data/home/wiki`
-
-```bash
-# 1. 发布前先检查是否已有条目（避免重复）
-find <WIKI> -name "*<slug>*" 2>/dev/null
-grep -n "<Name>" <WIKI>/index.md
-
-# 2. 写 2 个新文件
-# raw/articles/YYYY-MM-DD-infocard-<slug>.md
-# concepts/<slug>.md  或  entities/<slug>.md
-
-# 3. 更新已有条目（如果存在）
-# grep -n 找到行 → patch 更新 Stars/描述
-
-# 4. 更新 index.md 条目描述
-
-# 5. 追加 log.md
-
-# 6. ⚠️ Git add 顺序陷阱：新文件必须先 add 再 commit
-git add raw/articles/<new>.md concepts/<slug>.md index.md log.md
-git commit -m "wiki: add <slug> infocard 2026-07-07"
-git status   # 确认工作区干净
 ```
 
 ## 单开源项目信息卡典型节结构（RedSwiss）

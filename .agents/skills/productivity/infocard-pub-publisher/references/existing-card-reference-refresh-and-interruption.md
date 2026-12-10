@@ -31,11 +31,6 @@ Use this when a user switches from an active/new card task to updating a specifi
    - Push and wait for Pages propagation.
    - Verify detail page, `_index.yaml`, homepage, and 390px CDP/mobile checks.
 
-5. **Wiki sync for modifications.**
-   - Add a new raw version file dated by the update day, e.g. `raw/articles/YYYY-MM-DD-infocard-<slug>.md`.
-   - Create or update the concept page to reflect the latest card content.
-   - Update `index.md` and `log.md` and commit/push the wiki repo.
-
 ## Pitfalls
 
 - A preserved TODO list is not an instruction to keep going when the latest user message changed target.

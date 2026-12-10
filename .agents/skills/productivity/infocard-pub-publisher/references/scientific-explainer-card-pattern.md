@@ -38,4 +38,4 @@ Wikipedia 科普词条 / 科学概念 / 专业术语向非专业读者解释。�
 ## 互动
 
 - 资源引用可在 Hero 正文中嵌入（如 `references/wikimedia-image-download-browser-first.md`），并在 Footer 列出
-- 如果用户明确要求"发布信息卡"，直接走全链路发布（含 wiki 同步），不中途确认
+- 如果用户明确要求"发布信息卡"，直接走全链路发布，不中途确认

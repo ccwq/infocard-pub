@@ -36,7 +36,6 @@ Before reporting published:
 5. Public `_index.yaml` contains the slug and exact `style` chosen.
 6. Homepage contains slug/title.
 7. CDP mobile check at 390px: no overflow, min font >= 11.2px, `.save` is `position: static`.
-8. High-value repo cards must sync to LLM Wiki: raw + concept page + index/log + wiki git commit/push.
 
 ## Reporting
 
@@ -44,5 +43,4 @@ Final response should include:
 - public URL
 - selected theme
 - infocard commit
-- wiki commit
-- public/index/mobile/wiki verification summary
+- public/index/mobile verification summary

@@ -95,7 +95,7 @@ Push 后使用 cache-busting 验证：
 
 ## Closeout
 
-保留 `.docs/<run-id>/<slug>/` 证据。报告 authoring path、manifest、promotion、local gates、commit、public identity/index、local/public visual 和终态。不要自动同步 Wiki，不要清理历史 worktree。
+保留 `.docs/<run-id>/<slug>/` 证据。报告 authoring path、manifest、promotion、local gates、commit、public identity/index、local/public visual 和终态。不要清理历史 worktree。
 
 ## Ownership
 

@@ -6,7 +6,6 @@ Use this after a card publish/republish session to check whether any planned wor
 - Did we complete the draft generation, build, verify, and preview checks?
 - Did we perform the required public verification (`HTTP 200`, `_index.yaml`, homepage search, mobile/legibility when relevant)?
 - Did we commit and push the infocard bundle?
-- If the card requires wiki sync, did we create/update raw + knowledge page + index + log, then commit and push the wiki repo?
 - Did we explicitly mark any planned step as skipped because it was not applicable or because the user did not authorize it?
 
 ## Reporting rule

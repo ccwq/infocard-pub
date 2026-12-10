@@ -4,7 +4,7 @@ Use this with `infocard-pub-publisher` when the source is an X/Twitter status UR
 
 ## Gate
 
-Do not create HTML/meta, build, commit, push, or sync wiki until the X status has at least one captured source artifact:
+Do not create HTML/meta, build, commit, or push until the X status has at least one captured source artifact:
 
 - structured text from public/official readers,
 - DOM text from logged-in CDP/browser,
@@ -23,4 +23,4 @@ Before expanding beyond direct X readers/CDP into search or proxy diagnostics, a
 
 ## Recovery wording
 
-Report the exact blocked stage as “source collection blocked”, not “publish failed”. Keep build/publish todos pending until source artifacts exist. Make the non-action explicit: no HTML generated, no build, no commit, no push, no wiki sync.
+Report the exact blocked stage as “source collection blocked”, not “publish failed”. Keep build/publish todos pending until source artifacts exist. Make the non-action explicit: no HTML generated, no build, no commit, no push.

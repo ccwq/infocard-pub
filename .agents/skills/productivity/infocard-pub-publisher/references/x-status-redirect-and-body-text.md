@@ -16,4 +16,4 @@ The visible body text in the page is still the best source artifact when it can 
 ## Verification
 - Browser snapshot/body text contains the post text.
 - Canonical redirected URL is captured from the live page.
-- The card body and wiki raw page should reference the same source artifact.
+- The card body should reference the same source artifact.

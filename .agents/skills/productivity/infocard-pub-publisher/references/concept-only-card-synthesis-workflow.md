@@ -65,7 +65,7 @@ Section 06 → 量化成果数据（810× / 240× / 逻辑行）
 - 嵌入数据图标的 CSS badge 代替实物图
 - hero 用大字体数字（810×）代替图片
 
-### 5. Wiki 同步的 source URL 字段
+### 5. source URL 字段
 
 当没有原始 source URL 时：
 - `source_url` 写搜索发现的主要来源（如 github.com/TMFNK/gstack-OpenCode）

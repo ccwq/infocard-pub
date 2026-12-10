@@ -8,7 +8,7 @@ Session notes for GitHub API failures and README-only fallback patterns.
 2. If it is missing or empty, read `manifest.json` for repo-side metadata constraints.
 3. Read the upstream README / raw README for product framing, deployment, SDK, and feature details.
 4. If a GitHub API call for stars fails, extract the count from the repository HTML (`aria-label="... users starred this repository"`) or from a visible badge in the README page.
-5. Preserve the fallback provenance in the wiki draft or source notes, not as a product claim.
+5. Preserve the fallback provenance in the source notes, not as a product claim.
 
 ## API 限流的三种严重程度（Humla 实录，2026-07-12）
 

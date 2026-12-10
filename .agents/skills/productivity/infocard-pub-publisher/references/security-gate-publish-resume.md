@@ -16,7 +16,7 @@ A security-gated command can stop the publish pipeline mid-flight even when the 
 3. **Do not claim publish success.** Local build/verify is not public deployment.
 4. **If the tool explicitly says to wait for user response, stop and ask for `go`.** Do not route around it with a different command.
 5. **After user replies `go`, resume from the blocked phase**, not from the beginning.
-6. **Keep the task ledger updated**: mark completed phases completed and leave publish/wiki pending until verified.
+6. **Keep the task ledger updated**: mark completed phases completed and leave publish pending until verified.
 
 ## What to report during the pause
 
@@ -32,7 +32,7 @@ Example:
 ```text
 已完成：新 HTML/meta/report、旧目录删除、build/verify/filter 通过。
 卡点：HTTP/移动端验收命令被安全门拦截，工具要求等待确认。
-回复 go 后继续：本地验收 → commit/push → 公网 200 → wiki 同步。
+回复 go 后继续：本地验收 → commit/push → 公网 200。
 ```
 
 ## Pitfalls

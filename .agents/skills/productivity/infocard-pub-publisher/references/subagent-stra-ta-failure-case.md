@@ -23,7 +23,7 @@ curl -s "https://api.github.com/search/repositories?q=StraTA+language:Python&per
 git log --all -S 'StraTA' --oneline | head -10
 git log --all --oneline | grep -i 'stra'
 
-# 4. 搜索 wiki 和会话历史
+# 4. 搜索已发布卡片和会话历史
 session_search(query="StraTA")
 ```
 

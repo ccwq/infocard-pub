@@ -99,7 +99,7 @@ visual/
 assets/ (only declared assets)
 ```
 
-The Author must not directly write formal `docs/` or `assets/`, generated indexes, Git state, or `/tmp` files. It does not build, commit, push, or start Wiki sync.
+The Author must not directly write formal `docs/` or `assets/`, generated indexes, Git state, or `/tmp` files. It does not build, commit, or push.
 
 ### Bounded Author delegation
 
@@ -270,7 +270,7 @@ Verify detail HTTP `200` plus a release-specific fingerprint (slug/title/theme/s
 
 Retain `.docs/<run-id>/<slug>/`. Report route, authoring path, manifest mappings, local build/static state, local visual state, content commit, public HTTP/index state, public visual state, and only terminal exceptions.
 
-Do not start Wiki automatically. Do not list, prune, remove, or otherwise operate historical worktrees in ordinary closeout.
+Do not list, prune, remove, or otherwise operate historical worktrees in ordinary closeout.
 
 ## Acceptance checklist
 

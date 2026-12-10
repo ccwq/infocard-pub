@@ -4,7 +4,7 @@
 
 ## 推荐实施顺序
 
-1. 先定义 Bundle 合同：slug、HTML/meta、asset_dir、manifest、source、style、category、Wiki 路径。
+1. 先定义 Bundle 合同：slug、HTML/meta、asset_dir、manifest、source、style、category。
 2. Agent1 必须交付：
    - `.tmp/infocard/<slug>/facts.json`
    - `.tmp/infocard/<slug>/research.md`

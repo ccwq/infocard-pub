@@ -43,15 +43,13 @@ Typical signals:
    - Verify required keywords in the live HTML.
    - Run a public 390px Playwright check: `scrollWidth == innerWidth`, save button visible, `html2canvas` present.
 
-7. **Wiki sync after publish**
    - Write raw + concept/entity pages.
    - Update `index.md` and `log.md`.
-   - Push wiki as a separate commit.
 
 ## Durable lesson
 
 For timed-out delegated **batch** publishes, the valuable rescue pattern is:
 
-**public check → inspect `/tmp` drafts → switch to clean worktree from `origin/main` → rebuild/push/verify → wiki sync**
+**public check → inspect `/tmp` drafts → switch to clean worktree from `origin/main` → rebuild/push/verify**
 
 Do not waste time re-dispatching the same subagent once drafts or enough repo facts already exist.

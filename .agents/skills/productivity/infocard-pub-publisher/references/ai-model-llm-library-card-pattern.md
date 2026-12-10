@@ -106,7 +106,7 @@ curl -s "https://raw.githubusercontent.com/{owner}/{repo}/master/README.md" | he
 # 模型列表：从 README 提取 | Model | Params | Release | 表格
 ```
 
-## wiki 同步（高价值卡必须执行）
+## 同步（高价值卡必须执行）
 1. `raw/articles/YYYY-MM-DD-infocard-{slug}.md` — 原始记录
 2. `concepts/{slug}.md` — 知识页（type: concept）
 3. 更新 `index.md`（加到 Concepts 第一行，页数+1）

@@ -135,7 +135,7 @@ CLI 手册卡天然信息密度高，但要**严格中文化正文**（标题、
 
 ## 典型时长
 
-完整手册卡（≥20 条主命令、≥80 个 flag）单卡耗时 ≈ 12-15 分钟。比 dotfile-config 卡略长，主要花在 HTML 解析 + 校对、flag-table HTML 生成。Build / push / 验收 / wiki 同步阶段与其他卡持平。
+完整手册卡（≥20 条主命令、≥80 个 flag）单卡耗时 ≈ 12-15 分钟。比 dotfile-config 卡略长，主要花在 HTML 解析 + 校对、flag-table HTML 生成。Build / push / 验收阶段与其他卡持平。
 
 ## Canonical reference
 

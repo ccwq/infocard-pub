@@ -35,7 +35,7 @@ Use this skill when:
 - Untracked assets, scratch files, or stale generated files need a read-only residue review.
 - You need to verify that "done" includes public evidence and required gates.
 
-Do not use this skill for initial research, card drafting, promotion, the first build/verify/push sequence, or unrelated Wiki editing.
+Do not use this skill for initial research, card drafting, promotion, or the first build/verify/push sequence.
 
 ## Closeout Procedure
 
@@ -43,7 +43,7 @@ Do not use this skill for initial research, card drafting, promotion, the first 
 
 Write down two buckets:
 
-- **Target deliverable**: formal card artifacts, declared assets, generated indexes, Wiki pages when requested, and their commit IDs.
+- **Target deliverable**: formal card artifacts, declared assets, generated indexes, and their commit IDs.
 - **Retained authoring record**: .docs/<card>/ source files, publish bundle, promotion manifest, authoring evidence, and any explicitly classified cleanup candidate.
 
 The retained authoring record is not part of the formal release unless a manifest entry explicitly promotes one of its files.
@@ -59,7 +59,6 @@ Confirm the card is present locally and publicly:
 - local generated index and public HTML agree;
 - 390px mobile layout has no page-level horizontal overflow when mobile review is required;
 - save-button behavior exports a real PNG when the card exposes that control;
-- Wiki raw/concept/entity/index/log are written and pushed when the request requires Wiki.
 
 HTTP 200 alone is insufficient. Record the command, timestamp, status code, identity fingerprint, and visual disposition. If online screenshot delivery is required, report the real absolute PNG path.
 
@@ -93,11 +92,11 @@ Actual deletion requires a separate explicit cleanup command with separately sco
 
 Report in this order:
 
-1. card, route, Pages state, visual state, Wiki state, content commit, audit commit, and public URL;
+1. card, route, Pages state, visual state, content commit, audit commit, and public URL;
 2. literal verification commands and their result (exit code/status);
 3. retained .docs path and manifest summary;
 4. cleanup dry-run candidates, retained paths, and ownership-uncertain paths;
-5. only the terminal exception, if any: blocked local gate, blocked integration, failed Pages verification, pending visual evidence, failed Wiki sync, or AUDIT_PENDING.
+5. only the terminal exception, if any: blocked local gate, blocked integration, failed Pages verification, pending visual evidence, or AUDIT_PENDING.
 
 Never report PUBLISHED_PENDING_VISUAL as a fully verified visual release. Never claim cleanup occurred when only a dry-run ran.
 
@@ -117,7 +116,6 @@ Never report PUBLISHED_PENDING_VISUAL as a fully verified visual release. Never 
 - [ ] Public _index.yaml contains the slug and exact path
 - [ ] Homepage/index entry is current
 - [ ] Mobile overflow and save-button checks pass when required
-- [ ] Wiki raw/concept/entity/index/log are synced when required
 - [ ] Metadata, taxonomy, leak, visual, and public gates are recorded
 - [ ] Literal verification commands and results are reported
 - [ ] .docs/<card>/ is retained and classified

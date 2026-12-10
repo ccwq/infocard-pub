@@ -10,9 +10,9 @@
 
 | 角色 | 数量 | 职责 | git 操作 |
 |---|---|---|---|
-| **Pipeline Agent** | 1 | 第一张卡的完整链路：采集 → HTML → meta → build → push → Pages 验收 → wiki 同步 | ✅ 全权 |
+| **Pipeline Agent** | 1 | 第一张卡的完整链路：采集 → HTML → meta → build → push → Pages 验收 | ✅ 全权 |
 | **Writer Agent** | N | 后续每张卡：采集 → HTML → meta，只写文件 | ❌ 禁止 |
-| **Parent** | 1 | 等所有 Writer 完成后，批量 build + push + wiki 同步剩余卡 | ✅ 统一 |
+| **Parent** | 1 | 等所有 Writer 完成后，批量 build + push 剩余卡 | ✅ 统一 |
 
 ### 为什么这样分
 
@@ -32,7 +32,6 @@
 6. Writer Agents 完成文件写入
 7. Parent 接手：批量 build → commit → push 剩余卡
 8. Parent 验证所有卡 HTTP 200
-9. Parent 批量 wiki 同步剩余卡
 ```
 
 ### 关键约束
@@ -46,10 +45,9 @@
 ### 本次会话的实测数据
 
 - 4 张卡：mihomo-toolkit（Pipeline）、deer-flow / gstack / karpathy-skills（Writer）
-- Pipeline Agent 独立完成：采集 → SVG 占位图 → build → push `e841831` → wiki
+- Pipeline Agent 独立完成：采集 → SVG 占位图 → build → push `e841831`
 - 3 个 Writer Agent 并行写文件，总耗时约 10 分钟
 - Parent 批量 build（352 cards）→ commit `9c2b28d` → push → 4 张卡全部 HTTP 200
-- Wiki 批量同步：raw + concept + index + log，commit `f0aec93`
 
 ### 适用场景
 
