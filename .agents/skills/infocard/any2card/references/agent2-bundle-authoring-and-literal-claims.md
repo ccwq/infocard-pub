@@ -2,11 +2,11 @@
 
 ## 适用场景
 
-上游 Agent 已提供 `publish-bundle.json`、`facts.json` 和 `research.md`；当前 Agent 只被授权写卡片 HTML、同名 meta 与本地 Wiki 草稿，并明确禁止调研、下载资产、build 和 Git 交付。
+上游 Agent 已提供 `publish-bundle.json`、`facts.json` 和 `research.md`；当前 Agent 只被授权写卡片 HTML、同名 meta 与本地调研笔记，并明确禁止调研、下载资产、build 和 Git 交付。
 
 ## 必做读取顺序
 
-1. bundle：确认 `slug`、`html_path`、`meta_path`、`asset_dir`、`manifest_path`、style、category、wiki 输出位置与 `asset_policy`。
+1. bundle：确认 `slug`、`html_path`、`meta_path`、`asset_dir`、`manifest_path`、style、category 与 `asset_policy`。
 2. facts：确认 `required_sections`、`claims`、`min_claim_coverage`、sources、未核实项和证据等级。
 3. research：只作为语言组织和边界提醒；不得用其中额外叙述绕过 facts 的范围。
 4. taxonomy：只使用允许的 taxonomy 维度与标签。

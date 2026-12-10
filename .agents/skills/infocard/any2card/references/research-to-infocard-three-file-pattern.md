@@ -5,10 +5,10 @@
 用户提供了调研过程文件（如 `/tmp/infocard-process-YYYYMMDD-HHMMSS.md`），要求生成：
 1. **HTML** 信息卡
 2. **meta.yaml** 元数据
-3. **wiki.md** 维基草稿
+3. **note.md** 调研笔记
 
 典型指令：
-- "基于 /tmp/xxx.md 写 MinerU 信息卡 HTML + meta.yaml + wiki 草稿，不做 build/commit/push"
+- "基于 /tmp/xxx.md 写 MinerU 信息卡 HTML + meta.yaml + 调研笔记，不做 build/commit/push"
 - "把调研报告转成信息卡"
 
 ## 标准输出结构
@@ -17,7 +17,7 @@
 {output_dir}/
 ├── {slug}-infocard.html       # 主 HTML 信息卡
 ├── {slug}-infocard-meta.yaml  # 元数据 sidecar
-└── {slug}-infocard-wiki.md    # Wiki 草稿
+└── {slug}-infocard-note.md   # 调研笔记
 ```
 
 ## 各文件内容规范
@@ -63,7 +63,7 @@ sources / data_accuracy_notes 等 list 下的子键若用中文（如 `可信度
 python3 -c "import yaml; yaml.safe_load(open('meta.yaml')); print('YAML OK')"
 ```
 
-### wiki.md 草稿
+### note.md 调研笔记
 
 包含以下章节：
 1. 基本信息（table：名称 / GitHub / 组织 / Stars / Forks / License / 首发 / Trending）
@@ -77,7 +77,7 @@ python3 -c "import yaml; yaml.safe_load(open('meta.yaml')); print('YAML OK')"
 9. 关联工具对比（table）
 10. 发布记录（table：日期 / 操作 / 说明）
 
-> wiki.md 是**内部存档**，不是面向读者的发布物，无需遵循 `desc` 必须是中文的规范。
+> note.md 是**内部存档**，不是面向读者的发布物，无需遵循 `desc` 必须是中文的规范。
 
 ## 典型工作流
 
@@ -87,7 +87,7 @@ python3 -c "import yaml; yaml.safe_load(open('meta.yaml')); print('YAML OK')"
 3. 读取 skill CSS skeleton reference
 4. 从零构建 HTML（不用现成 HTML 换皮）
 5. 写入 meta.yaml（验证 YAML 语法）
-6. 写入 wiki.md
+6. 写入 note.md
 7. 验证三文件结构完整性
 8. 如需截图验收：browser_navigate → browser_vision
 9. 不执行 build / commit / push（按用户指令跳过）

@@ -65,13 +65,13 @@ The bundle is stored at `.docs/<card>/publish-bundle.json`. It is process eviden
   "schema_version": 3,
   "run_id": "20260820T182344Z-khoj",
   "identity": {"slug": "khoj-ai-second-brain", "title": "Khoj：把资料变成 AI 第二大脑", "expected_public_identity": "Khoj"},
-  "request": {"pages": true, "wiki": false},
+  "request": {"pages": true},
   "route": "light|full",
   "authoring": {"root": ".docs/khoj-ai-second-brain", "status": "AUTHORING|READY_FOR_PROMOTION", "bundle_path": ".docs/khoj-ai-second-brain/publish-bundle.json", "manifest_path": ".docs/khoj-ai-second-brain/promotion-manifest.json"},
   "promotion": {"status": "PENDING|PROMOTED", "files": [{"source": "card.html", "target": "docs/20260820-khoj-ai-second-brain.html"}, {"source": "card.meta.yaml", "target": "docs/20260820-khoj-ai-second-brain.html.meta.yaml"}], "assets": []},
   "facts": {"sources": [], "claims": [], "dynamic": {"retrieved_at": "ISO-8601", "owner": "research_a"}, "prohibited_conflations": []},
   "gates": {"local": {}, "visual": {"status": ""}, "public": {}},
-  "states": {"pages": "DRAFT", "wiki": "NOT_REQUESTED"},
+  "states": {"pages": "DRAFT"},
   "release": {"content_commit": "", "audit_commit": ""}
 }
 ```
@@ -118,7 +118,6 @@ BLOCKED_AT_AUTHOR_INPUT | BLOCKED_AT_CAPACITY | BLOCKED_AT_LOCAL_GATE |
 BLOCKED_AT_INTEGRATION | PAGES_VERIFICATION_FAILED
 ```
 
-Wiki: `NOT_REQUESTED | PENDING | SYNCED | FAILED`. Wiki runs only when explicitly requested and never rolls back Pages.
 
 ## Two-commit release audit
 
@@ -126,7 +125,7 @@ Wiki: `NOT_REQUESTED | PENDING | SYNCED | FAILED`. Wiki runs only when explicitl
 2. Create and push the content commit containing promoted card artifacts, declared assets, and generated indexes.
 3. Verify public HTML, index, and identity text.
 4. Update only the formal card sidecar with `release_audit`.
-5. Run `audit-sidecar-gate.md` to verify audit fields, content-commit SHA, artifact hashes, visual/Wiki states, and the exact one-file staged set.
+5. Run `audit-sidecar-gate.md` to verify audit fields, content-commit SHA, artifact hashes, visual state, and the exact one-file staged set.
 6. Create and push the audit commit; record its SHA in the bundle.
 
 Minimum audit fields:
@@ -138,7 +137,6 @@ release_audit:
   pages_url: "https://..."
   verified_at: "ISO-8601"
   visual_status: "VISUAL_PASSED|VISUAL_PENDING"
-  wiki_status: "NOT_REQUESTED|SYNCED|FAILED"
   facts_retrieved_at: "ISO-8601"
   artifact_hashes:
     html: "sha256:..."
@@ -151,7 +149,7 @@ Never store local paths, retry logs, credentials, or environment diagnostics in 
 
 After the terminal business state is recorded:
 
-1. Verify the formal card, generated index, public URL, visual state, and requested Wiki state.
+1. Verify the formal card, generated index, public URL, and visual state.
 2. Retain `.docs/<card>/` as the authoring record. Report its path and classify contents as retained source, manifest, evidence, or cleanup candidate.
 3. Re-run local cleanliness and leak checks when final content or metadata changed.
 4. Report cleanup candidates as a dry-run only. Actual deletion of a retained `.docs` card or any candidate requires a separate explicit cleanup command and separately scoped authorization.
@@ -167,7 +165,6 @@ Do not report historical alternate checkouts, request a cleanup phrase, or perfo
 | network/Pages | initial + three backoff retries | `PAGES_VERIFICATION_FAILED` |
 | visual infrastructure | initial + four retries | `VISUAL_PENDING` / `PUBLISHED_PENDING_VISUAL` |
 | integration | one reconciliation/rebuild | `BLOCKED_AT_INTEGRATION` |
-| Wiki | one requested attempt | `FAILED`, independent of Pages |
 
 ## Compatibility
 

@@ -2,8 +2,6 @@
 
 > Session-validated pattern: 2026-06-28 (Camoufox rebuild)
 
-## When rebuild triggers wiki sync
-
 ## Standard rebuild sequence
 
 ```bash

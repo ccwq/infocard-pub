@@ -57,8 +57,7 @@ test('validateBundle reports every invalid contract field', () => {
   assert.equal(result.valid, false);
   for (const field of [
     'slug', 'html_path', 'meta_path', 'asset_dir', 'manifest_path',
-    'source_url', 'style', 'category', 'keywords', 'wiki.raw_path',
-    'wiki.knowledge_path',
+    'source_url', 'style', 'category', 'keywords',
   ]) {
     assert.ok(result.errors.some((error) => error.field === field), `missing error for ${field}`);
   }
@@ -77,9 +76,13 @@ test('all required repository style names are accepted', () => {
   }
 });
 
-test('wiki paths reject drive-qualified and UNC paths', () => {
+test('wiki block is optional and rejects drive-qualified and UNC paths when present', () => {
   const { validateBundle } = require(MODULE_PATH);
   const paths = ['C:/wiki/page.md', 'C:\\wiki\\page.md', '//server/share/page.md'];
+
+  const withoutWiki = validBundle();
+  delete withoutWiki.wiki;
+  assert.equal(validateBundle(withoutWiki).valid, true, 'bundle without wiki must stay valid');
 
   for (const field of ['raw_path', 'knowledge_path']) {
     for (const invalidPath of paths) {

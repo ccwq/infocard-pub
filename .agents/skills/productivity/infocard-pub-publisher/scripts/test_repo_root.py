@@ -18,24 +18,6 @@ class RepoRootTests(unittest.TestCase):
             self.assertIn('docs_dir = root / "docs"', script)
             self.assertNotIn('glob.glob("docs/', script)
 
-    def test_audit_wiki_sync_uses_validated_dynamic_root_contract(self):
-        # Given：wiki 同步审计脚本位于 repo-local Skill scripts 目录
-        # When：读取其根目录解析逻辑
-        # Then：脚本使用 Git 当前 worktree 与项目标志校验，不含历史固定 checkout 路径
-        # 防回归：避免审计误读 primary checkout 或 Linux 专属 home 路径
-        script = Path(__file__).with_name("audit-wiki-sync.sh").read_text(encoding="utf-8")
-        self.assertIn('python3 "$SCRIPT_DIR/repo_root.py" "$SCRIPT_DIR"', script)
-        self.assertNotIn("project/" + "infocard-pub", script)
-        self.assertNotIn("$HOME/hehome", script)
-
-    def test_audit_wiki_sync_records_short_descriptions(self):
-        # Given：Wiki 审计发现不足 5 个字符的 desc
-        # When：脚本记录空或过短描述
-        # Then：命中文件名写入统一临时审计文件
-        # 防回归：EMPTY_DESC 不能创建后从未写入而永远报告 0
-        script = Path(__file__).with_name("audit-wiki-sync.sh").read_text(encoding="utf-8")
-        self.assertIn('>> "$EMPTY_DESC"', script)
-
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.root = Path(self.temp.name) / "repo with spaces"

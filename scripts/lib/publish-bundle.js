@@ -104,12 +104,11 @@ function validateBundle(bundle, { root = process.cwd() } = {}) {
     add('keywords', 'must be a non-empty array of non-empty strings');
   }
 
-  if (!bundle.wiki || typeof bundle.wiki !== 'object') {
-    add('wiki.raw_path', 'is required and must be relative');
-    add('wiki.knowledge_path', 'is required and must be relative');
-  } else {
-    if (!isRelativePath(bundle.wiki.raw_path)) add('wiki.raw_path', 'is required and must be relative');
-    if (!isRelativePath(bundle.wiki.knowledge_path)) add('wiki.knowledge_path', 'is required and must be relative');
+  // `wiki` is optional: LLM Wiki was retired on 2026-12-10. When present the
+  // paths are still validated so a legacy bundle cannot smuggle traversal.
+  if (bundle.wiki && typeof bundle.wiki === 'object') {
+    if (!isRelativePath(bundle.wiki.raw_path)) add('wiki.raw_path', 'must be a relative path when provided');
+    if (!isRelativePath(bundle.wiki.knowledge_path)) add('wiki.knowledge_path', 'must be a relative path when provided');
   }
 
   return { valid: errors.length === 0, errors };

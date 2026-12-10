@@ -6,7 +6,7 @@
 
 这是 any2card 三件套流水线（`research-to-infocard-three-file-pattern.md`）的**上游输入阶段**：
 ```
-一手调研 → 事实包（本文） → 三件套（HTML + meta.yaml + wiki.md）→ 截图验收
+一手调研 → 事实包（本文） → 三件套（HTML + meta.yaml + note.md）→ 截图验收
 ```
 
 ## 核心约束（任务级，必须遵守）
@@ -157,6 +157,6 @@
 事实包完成后，下一步由 `research-to-infocard-three-file-pattern.md` 接管，生成：
 - `{slug}-infocard.html`
 - `{slug}-infocard-meta.yaml`
-- `{slug}-infocard-wiki.md`
+- `{slug}-infocard-note.md`
 
 事实包中"叙事角度建议"和"对比总览"直接作为 HTML 信息卡的内容框架输入。

@@ -8,7 +8,7 @@ A publish bundle is the sole handoff from upstream preparation to the private pu
 
 The private SOP defines the target contract, but the repository validator is the executable authority for a live batch. Before agent1 writes a bundle, read `scripts/lib/publish-bundle.js` and `scripts/lib/publish-bundle-schema.md`, then run `node scripts/verify-bundle.js --bundle ...`.
 
-Validator implementations can lag the SOP. An older implementation may require top-level `source_url` and `wiki.knowledge_path`, while not validating newer `provenance` or `high_value` fields. Emit the compatibility fields required by the script **as well as** the richer SOP fields; never assume a syntactically plausible facts file will pass agent1 delivery.
+Validator implementations can lag the SOP. An older implementation may require top-level `source_url`, while not validating newer `provenance` or `high_value` fields. Emit the compatibility fields required by the script **as well as** the richer SOP fields; never assume a syntactically plausible facts file will pass agent1 delivery.
 
 After the bundle gate, run `node scripts/verify-agent1-delivery.js --bundle ...` before starting agent2. This second gate requires the agent1 facts schema: matching `source_url`, non-empty `retrieved_at`, `repo_meta`, `claims`, and `required_sections`, in addition to the bundle and manifest.
 
@@ -38,6 +38,9 @@ If either gate fails, return its structured errors to agent1 for its single perm
 }
 ```
 
+The `wiki` block is optional and legacy. LLM Wiki was retired on 2026-12-10, so new bundles omit it; when present the paths are still checked for `..` traversal.
+```
+
 Required fields:
 
 - `slug`: lowercase kebab-case, no date prefix;
@@ -47,8 +50,7 @@ Required fields:
 - `manifest_path`: exactly `${asset_dir}/manifest.json`;
 - `style`: registered style identifier;
 - non-empty `category` and `keywords`;
-- `provenance`; and
-- `wiki.raw_path`: repository-relative and contained in the Wiki root.
+- `provenance`.
 
 `provenance.kind` is exactly one of:
 
@@ -58,7 +60,7 @@ Required fields:
 | `user_provided` | non-empty reference identifying the user-supplied material; no invented URL |
 | `internal` | non-empty reference to the repository/local fact or asset source; no invented URL |
 
-When `wiki.high_value: true`, require non-empty, contained `knowledge_path`, plus the declared index and log targets. For normal cards, those derived knowledge targets are optional. Raw Wiki is always required.
+Legacy bundles may still declare `wiki.high_value: true` with `knowledge_path` and index/log targets; those fields are validated when present but no longer required.
 
 ## Asset and evidence checks
 
