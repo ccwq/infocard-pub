@@ -1,0 +1,695 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="hardblue">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="slug" content="20261213-openidea">
+  <title>OpenIDEA：独立开源的 Agent IDE，并非 Rust 重写的 IDEA（与 JetBrains 无关联）</title>
+  <style>
+    :root{
+      --bg:#f6f4ef; --paper:#fffdf8; --ink:#111111; --muted:#5f5950; --line:#111111;
+      --red:#d80018; --blue:#1f63ff; --soft-red:#fde9eb; --soft-blue:#e8f1ff; --soft-ink:#f7f6f2;
+      --white:#ffffff; --code-bg:#1a1a2e; --code-fg:#e8e8f0; --code-dim:#8b90a8; --code-key:#7aa2ff;
+      --code-str:#9ece6a; --code-cm:#6b7ba8; --shadow:6px 6px 0 rgba(17,17,17,.10);
+      --max:1080px;
+    }
+    *{box-sizing:border-box;margin:0;padding:0}
+    html,body{margin:0;overflow-x:hidden}
+    body{
+      color:var(--ink);line-height:1.62;
+      background:
+        linear-gradient(rgba(17,17,17,.045) 1px, transparent 1px) 0 0/100% 42px,
+        linear-gradient(90deg, rgba(17,17,17,.04) 1px, transparent 1px) 0 0/42px 100%,
+        radial-gradient(circle at 10% 8%, rgba(216,0,24,.07) 0 10%, transparent 11%),
+        radial-gradient(circle at 88% 7%, rgba(31,99,255,.06) 0 9%, transparent 10%),
+        var(--bg);
+      font-family:Inter,system-ui,-apple-system,"PingFang SC","Microsoft YaHei","Segoe UI",Arial,sans-serif;
+      -webkit-text-size-adjust:100%;
+    }
+    a{color:inherit;text-decoration:none}
+    a.ext{text-decoration:underline;text-decoration-thickness:1.5px;text-underline-offset:3px;color:var(--blue);overflow-wrap:anywhere}
+    code,pre{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+
+    .page{width:min(var(--max),calc(100% - 20px));margin:0 auto;padding:18px 0 70px}
+
+    /* ============ HERO ============ */
+    .hero{display:grid;grid-template-columns:minmax(0,1.08fr) minmax(0,.92fr);gap:14px;border:3px solid var(--line);background:var(--paper);overflow:hidden}
+    .hero-bar{grid-column:1/-1;height:14px;background:var(--ink);border-bottom:3px solid var(--line);position:relative}
+    .hero-bar::before{content:"";position:absolute;inset:0 auto 0 0;width:190px;background:var(--red)}
+    .hero-bar::after{content:"";position:absolute;inset:0 0 0 auto;width:136px;background:var(--blue)}
+    .hero-copy{padding:16px;border-right:3px solid var(--line);display:grid;gap:10px;align-content:start;min-width:0}
+    .kicker{display:inline-flex;align-items:center;gap:8px;width:fit-content;border:2px solid var(--line);background:var(--white);padding:5px 9px;font-size:11.5px;font-weight:900;letter-spacing:.16em;text-transform:uppercase}
+    .kicker::before{content:"■";color:var(--red);font-size:10.5px}
+    h1.demo-title{margin:0;max-width:820px;font-size:clamp(24px,3.8vw,40px);line-height:1.3;letter-spacing:-.02em}
+    .subtitle{color:var(--muted);font-size:12.5px;line-height:1.6}
+    .badge-row{display:flex;flex-wrap:wrap;gap:6px}
+    .badge{display:inline-flex;align-items:center;min-height:28px;padding:5px 9px;border:2px solid var(--line);background:var(--white);font-size:11.8px;font-weight:850}
+    .badge.red{background:var(--red);color:var(--white)}
+    .badge.blue{background:var(--blue);color:var(--white)}
+    .badge.dark{background:var(--ink);color:var(--white)}
+    .badge.ink{background:var(--ink);color:var(--white);font-size:11px;min-height:24px;padding:4px 8px}
+    .alert{border:2px solid var(--line);background:var(--ink);color:var(--white);padding:10px 12px;display:grid;gap:8px}
+    .alert strong{display:block;font-size:13.5px;line-height:1.4}
+    .alert p{margin:0;font-size:12.5px;line-height:1.65;color:rgba(255,255,255,.86)}
+    .mini-row{display:flex;flex-wrap:wrap;gap:6px}
+    .mini-tag{display:inline-flex;align-items:center;border:1.5px solid rgba(255,255,255,.8);padding:4px 8px;font-size:11.6px;font-weight:850;line-height:1;background:rgba(255,255,255,.10);color:var(--white)}
+    .hero-visual{background:var(--white);display:grid;grid-template-rows:auto 1fr;min-width:0}
+    .hero-visual .panel-top{padding:14px;border-bottom:3px solid var(--line);background:var(--ink);color:var(--white)}
+    .panel-top .eyebrow{display:inline-flex;align-items:center;border:1.5px solid rgba(255,255,255,.85);padding:3px 8px;font-size:10.8px;font-weight:900;letter-spacing:.16em;text-transform:uppercase}
+    .panel-top h3{margin:10px 0 6px;font-size:19px;line-height:1.1;letter-spacing:-.03em}
+    .panel-top p{margin:0;color:rgba(255,255,255,.82);font-size:12.8px;line-height:1.62}
+    .panel-body{padding:14px;display:grid;gap:10px;background:var(--soft-ink)}
+    .quote{border-left:4px solid var(--blue);padding:10px 12px;background:var(--soft-blue);font-weight:750;line-height:1.6;font-size:13px}
+    .flow{display:grid;gap:8px}
+    .flow-item{border:2px solid var(--line);background:var(--white);padding:9px 12px;display:grid;gap:3px;position:relative}
+    .flow-item .t{font-size:10.8px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);font-weight:900}
+    .flow-item .c{font-size:13.5px;line-height:1.5;font-weight:900}
+    .flow-item.red .c{color:var(--red)}
+    .flow-item.blue .c{color:var(--blue)}
+
+    /* ============ SECTIONS ============ */
+    .section{margin-top:30px;border-top:3px solid var(--line);padding-top:14px}
+    .section-head{display:grid;grid-template-columns:96px 1fr;gap:14px;align-items:start;margin-bottom:12px}
+    .section-no{display:grid;place-items:center;width:96px;height:96px;border:3px solid var(--line);background:var(--red);color:var(--white);font-size:32px;font-weight:950;line-height:1}
+    .section-no.b{background:var(--blue)}
+    .section-no.k{background:var(--ink)}
+    .section-meta{display:grid;gap:7px;padding-top:4px;min-width:0}
+    .section-meta .label{font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:var(--red);font-weight:900}
+    .section-meta .label.b{color:var(--blue)}
+    .section-meta .label.k{color:var(--ink)}
+    .section-meta h2{margin:0;font-size:clamp(21px,3.4vw,34px);line-height:1.06;letter-spacing:-.04em}
+    .section-meta p{margin:0;color:var(--muted);font-size:14px;line-height:1.65;max-width:980px}
+
+    /* 速览 */
+    .overview{border:2px solid var(--line);background:var(--paper);padding:14px;margin-bottom:16px}
+    .overview-sentence{font-size:15px;font-weight:850;color:var(--red);margin-bottom:10px;line-height:1.45}
+    .overview-body{font-size:13px;line-height:1.7;color:var(--ink)}
+    .overview-body p{margin:0 0 8px}
+    .overview-body p:last-child{margin:0}
+    .kp{list-style:none;display:grid;gap:8px;margin:0}
+    .kp li{border-left:4px solid var(--blue);background:var(--soft-blue);padding:9px 12px;font-size:13.5px;line-height:1.62}
+    .kp li b{color:var(--ink)}
+
+    /* 分流 */
+    .routing{border:3px solid var(--line);background:var(--soft-red);padding:14px;display:grid;gap:8px}
+    .routing .t{font-size:11px;font-weight:900;letter-spacing:.16em;text-transform:uppercase;color:var(--red)}
+    .routing p{margin:0;font-size:13.5px;line-height:1.66}
+    .routing ul{margin:0;padding-left:18px;font-size:13px;line-height:1.68}
+
+    /* grids */
+    .grid-2,.grid-3,.grid-4{display:grid;gap:14px}
+    .grid-2{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .grid-3{grid-template-columns:repeat(3,minmax(0,1fr))}
+    .grid-4{grid-template-columns:repeat(4,minmax(0,1fr))}
+    .card,.mini{border:2px solid var(--line);background:var(--white);min-width:0;padding:14px;display:grid;gap:9px}
+    .card h3,.mini h4{margin:0;letter-spacing:-.02em;font-size:16px;line-height:1.22}
+    .card p,.mini p{margin:0;font-size:13.5px;color:var(--ink);line-height:1.66}
+    .card ul,.mini ul{margin:0;padding-left:17px}
+    .card li,.mini li{margin:4px 0;font-size:13.5px;line-height:1.64}
+    .tagrow{display:flex;flex-wrap:wrap;gap:6px}
+    .tag{display:inline-flex;align-items:center;border:2px solid var(--line);padding:4px 8px;background:var(--white);font-size:11.6px;font-weight:850;line-height:1}
+    .tag.red{background:var(--soft-red)}
+    .tag.blue{background:var(--soft-blue)}
+    .tag.dark{background:var(--ink);color:var(--white)}
+    .mini .lead{font-size:11px;color:var(--muted);font-weight:900;letter-spacing:.06em;text-transform:uppercase}
+    .mini .quote-line{border-left:4px solid var(--red);padding-left:10px;font-weight:900;line-height:1.6}
+
+    /* risk */
+    .risk-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+    .risk{border:2px solid var(--line);background:var(--white);padding:14px;display:grid;gap:8px;position:relative;overflow:hidden}
+    .risk::before{content:"";position:absolute;left:0;top:0;width:100%;height:8px;background:var(--accent,var(--ink));border-bottom:3px solid var(--line)}
+    .risk[data-accent="red"]{--accent:var(--red)}
+    .risk[data-accent="blue"]{--accent:var(--blue)}
+    .risk[data-accent="dark"]{--accent:var(--ink)}
+    .risk .n{display:inline-grid;place-items:center;width:40px;height:40px;border:2px solid var(--line);background:var(--accent,var(--ink));color:var(--white);font-weight:950;font-size:15px}
+    .risk h4{font-size:15.5px;line-height:1.2;margin:0}
+    .risk p{margin:0;font-size:13.5px;line-height:1.65}
+
+    /* tables */
+    .table-wrap{overflow-x:auto;border:2px solid var(--line);background:var(--white);margin:0 0 12px}
+    .table-wrap table{width:100%;border-collapse:collapse;font-size:13px;min-width:560px}
+    .table-wrap th{background:var(--soft-ink);padding:9px 12px;border:1.5px solid var(--line);text-align:left;font-size:11px;font-weight:900;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);white-space:nowrap}
+    .table-wrap td{padding:9px 12px;border:1.5px solid var(--line);line-height:1.6;vertical-align:top}
+    .table-wrap tr:nth-child(even) td{background:rgba(31,99,255,.045)}
+    .table-wrap td b{font-weight:900}
+    .table-wrap td.num{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-weight:900;white-space:nowrap}
+    .scroll-hint{display:none;font-size:11.5px;color:var(--muted);margin:-4px 0 10px}
+
+    /* code */
+    .code-block{background:var(--code-bg);border:2px solid var(--line);padding:13px 14px;overflow-x:auto;margin:0 0 12px}
+    .code-block .cmt{font-size:12.5px;line-height:1.75;color:var(--code-cm);white-space:pre}
+    .code-block .cmt .k{color:var(--code-key)}
+    .code-block .cmt .s{color:var(--code-str)}
+    .code-block .cmt .f{color:var(--code-fg)}
+    .code-block .cmt .d{color:var(--code-dim)}
+
+    /* steps */
+    .steps{display:grid;gap:10px;margin:0 0 12px}
+    .step{display:grid;grid-template-columns:40px 1fr;gap:12px;border:2px solid var(--line);background:var(--white);padding:11px 12px}
+    .step-n{display:grid;place-items:center;width:34px;height:34px;background:var(--ink);color:var(--white);font-weight:950;font-size:15px}
+    .step .st{font-size:14px;font-weight:900;line-height:1.4}
+    .step .sc{margin:0;font-size:13.5px;line-height:1.66;color:var(--ink)}
+    .step .sc code{background:var(--soft-ink);border:1px solid var(--line);padding:1px 5px;font-size:12.5px;overflow-wrap:anywhere}
+
+    .callout{border:2px solid var(--line);background:var(--soft-blue);padding:12px 13px;font-size:13.5px;line-height:1.7}
+    .callout.red{background:var(--soft-red)}
+    .callout b{color:var(--ink)}
+    .quote-block{border-left:4px solid var(--blue);padding:12px 14px;background:var(--soft-blue);font-size:13.5px;line-height:1.72}
+    .quote-block b{color:var(--ink)}
+
+    .rule{height:3px;background:var(--ink);margin:8px 0 0}
+    .source-note{margin-top:16px;text-align:center;color:var(--muted);font-size:12.5px;line-height:1.66}
+    .link-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+    .link-item{border:2px solid var(--line);background:var(--white);padding:9px 11px;display:grid;gap:3px}
+    .link-item .lt{font-size:12.8px;font-weight:900}
+    .link-item .lu{font-size:11.5px;color:var(--blue);overflow-wrap:anywhere;text-decoration:underline;text-underline-offset:2px}
+
+    /* ============ Responsive ============ */
+    @media (max-width:1080px){
+      .hero{grid-template-columns:1fr}
+      .hero-copy{border-right:0;border-bottom:3px solid var(--line)}
+      .grid-4,.risk-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+    }
+    @media (max-width:720px){
+      .page{width:min(100% - 16px,var(--max));padding:10px 0 46px}
+      .hero{display:flex;flex-direction:column}
+      .hero-copy{padding:14px;border-right:0;border-top:3px solid var(--line)}
+      .grid-4,.grid-3,.grid-2,.risk-grid,.link-grid{grid-template-columns:1fr}
+      .section-head{grid-template-columns:1fr;gap:10px}
+      .section-no{width:64px;height:64px;font-size:24px}
+      .card,.mini,.alert,.risk,.overview,.quote-block,.callout,.step{padding-left:12px;padding-right:12px}
+      .table-wrap table{min-width:640px;font-size:12.5px}
+      .scroll-hint{display:block}
+      .code-block{padding:11px}
+      .code-block .cmt{font-size:11.6px}
+      h1.demo-title{font-size:clamp(22px,7vw,30px)}
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+
+    <header class="hero">
+      <div class="hero-bar"></div>
+      <div class="hero-copy">
+        <div class="kicker">开源项目 · IDE · Agent 集成</div>
+        <h1 class="demo-title">OpenIDEA：独立开源的 Agent IDE，并非 Rust 重写的 IDEA（与 JetBrains 无关联）</h1>
+        <p class="subtitle">交互习惯向 IntelliJ IDEA 看齐的独立开源项目，Tauri 2 + Rust 底座，把本机已装的 CLI Agent 调度进同一个窗口。版本 0.1.x，插件系统为 preview，性能数字只有一组自测条件。</p>
+        <div class="badge-row">
+          <span class="badge red">Apache-2.0</span>
+          <span class="badge blue">Tauri 2 + Rust</span>
+          <span class="badge dark">v0.1.59</span>
+          <span class="badge ink">建仓 2026-10-21</span>
+          <span class="badge ink">★ 14,273（2026-12-13）</span>
+          <span class="badge ink">Fork 1,403</span>
+          <span class="badge ink">Open issues 498</span>
+        </div>
+        <div class="alert">
+          <strong>一句话结论</strong>
+          <p>如果你要的是「IDEA 的手感 + 更低的常驻开销 + 在 IDE 里验收本机 Agent 的产出」，OpenIDEA 值得装来试；如果要的是「已经可以全面替代 IDEA」，现在不行——它 0.1.x、插件 preview、性能结论只有一组自测条件（见第 3 节）。</p>
+          <div class="mini-row">
+            <span class="mini-tag">结论先行</span>
+            <span class="mini-tag">独立项目</span>
+          </div>
+        </div>
+      </div>
+      <figure class="hero-visual">
+        <div class="panel-top">
+          <div class="eyebrow">AT A GLANCE</div>
+          <h3>四个真正的差异点</h3>
+          <p>OpenIDEA 的核心不是「更快的编辑器」，而是把 Agent 调度、diff 审查、worktree 隔离放进 IDE 界面。</p>
+        </div>
+        <div class="panel-body">
+          <div class="quote"><b>一句话：</b>把写代码外包给本机 CLI Agent，把验收留在 IDE 里。</div>
+          <div class="flow">
+            <div class="flow-item blue"><div class="t">01 · 底座</div><div class="c">Tauri 2 壳 + Rust 后端，不打包浏览器内核</div></div>
+            <div class="flow-item red"><div class="t">02 · Agent</div><div class="c">Claude Code 走 stream-json、Codex 走 app-server，其余走 ACP</div></div>
+            <div class="flow-item blue"><div class="t">03 · 隔离</div><div class="c">worktree 里干活，可审 diff、按回合回滚</div></div>
+            <div class="flow-item red"><div class="t">04 · 代价</div><div class="c">0.1.x + 插件 preview + 基准只有单场景</div></div>
+          </div>
+        </div>
+      </figure>
+    </header>
+
+    <!-- ============ 速览 ============ -->
+    <section class="section">
+      <div class="section-head">
+        <div class="section-no">01</div>
+        <div class="section-meta">
+          <div class="label">速览 · QUICK TAKE</div>
+          <h2>先记住这五条</h2>
+          <p>只读这一节也能做出「装不装」的决定，后面每一条都会给出处与展开。</p>
+        </div>
+      </div>
+
+      <div class="overview">
+        <div class="overview-sentence">OpenIDEA 是一个交互像 IDEA、实现是 Tauri 2 + Rust、把本机 CLI Agent 调度进 IDE 的独立开源项目（与 JetBrains 无关联）：Agent 工作流是它最实用的部分，性能数字只在单一自测条件下成立。</div>
+        <div class="overview-body">
+          <ul class="kp">
+            <li><b>核心卖点是 Agent 集成，不是性能。</b>内置 18 个 agent：Claude Code 走自带 stream-json 协议、Codex 走 <code>codex app-server</code>，其余 16 个走 ACP；全部用你本机已装的 CLI、你自己的凭据和订阅，OpenIDEA 不代理也不计量。</li>
+            <li><b>性能数字只有一组自测条件。</b>官方 12.0× 就绪提速与 8.4% 内存来自打开 freqtrade（Python，约 770 文件）的 Windows 11 单机自测，且 README 自认 IDEA 的「就绪」做了更深分析——换项目、换硬件不可直接套用（详见第 3 节）。</li>
+            <li><b>语言分析来源差别很大。</b>Java 用自研 java-analyzer（无需 JVM），Python 没有自带分析、全部交给 LSP（默认 basedpyright）。</li>
+            <li><b>迁移能力有明确清单。</b>内置键位 6 套（IntelliJ / VS Code / Eclipse × macOS / Windows）；从 JetBrains 可导配色、键位、字体、Live Templates、运行配置等，Inspection profiles 与插件不导；插件系统官方口径就是 preview。</li>
+            <li><b>独立项目，与 JetBrains 无关联。</b>README 明确声明非 JetBrains 产品，Apache-2.0 可商用；实现是 Web 前端 + Rust 内核，不是对 IDEA 的重写。</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ 分流 ============ -->
+    <section class="section" style="margin-top:20px">
+      <div class="routing">
+        <div class="t">阅读分流</div>
+        <p>往下逐节展开：技术栈与项目身份、每个数字的采集条件、Agent 的前置条件、语言分析与迁移边界，最后是上手步骤和适用建议。评估要不要在生产工作流里依赖它，重点读第三节（基准条件）和第四节（Agent 前置）；只想装一个试试，直接跳到第八节。</p>
+        <ul>
+          <li>第二节 · 技术栈与项目身份</li>
+          <li>第三节 · 那些 12.0× 的性能数字是在什么条件下测的</li>
+          <li>第四节 · 18 个 Agent 与 worktree 隔离的真实前置条件</li>
+          <li>第五节 · Java / Python 的分析到底由谁来做</li>
+          <li>第六节 · 键位迁移与插件 preview 的边界</li>
+          <li>第七节 · 远程开发能做到哪一步</li>
+          <li>第八节 · 安装与自测的实操步骤</li>
+          <li>第九节 · 边界、风险与行动建议</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- ============ 02 架构 ============ -->
+    <section class="section">
+      <div class="section-head">
+        <div class="section-no b">02</div>
+        <div class="section-meta">
+          <div class="label b">构成 · STACK</div>
+          <h2>独立项目：Tauri 2 + Rust 后端 + React/TS 前端</h2>
+          <p>它不是 IDEA 的翻版或重写，而是按 IDEA 的交互模型（文件夹即项目、工具窗口、Search Everywhere）新建的独立工程，README 明确声明与 JetBrains 无关联。</p>
+        </div>
+      </div>
+
+      <div class="grid-2" style="margin-bottom:14px">
+        <article class="card">
+          <div class="tagrow"><span class="tag red">官方开发文档</span><span class="tag blue">技术栈</span></div>
+          <h3>三层结构</h3>
+          <ul>
+            <li><b>桌面壳</b>：Tauri 2，直接调用系统自带 WebView，不像 Electron 那样把整个浏览器内核打进包里</li>
+            <li><b>后端</b>：Rust，代码在 <code>crates/</code> 与 <code>src-tauri/</code>，承载编辑、语言服务、调试、版本控制等核心模块</li>
+            <li><b>前端</b>：React + TypeScript，代码在 <code>src/</code></li>
+            <li><b>本地要求</b>：Rust ≥ 1.96、Node 22、pnpm 11</li>
+          </ul>
+        </article>
+        <article class="card">
+          <div class="tagrow"><span class="tag blue">身份</span><span class="tag">README 声明</span></div>
+          <h3>与 JetBrains 的关系</h3>
+          <ul>
+            <li>README 明确声明<b>非 JetBrains 产品、无 JetBrains 关联</b>，IntelliJ IDEA 为 JetBrains 商标</li>
+            <li>交互模型向 IDEA 看齐：文件夹即项目、功能在工具窗口、命令经 Find Action / Search Everywhere 触达</li>
+            <li>License Apache-2.0，可商用；当前版本 v0.1.59，接口与交互仍可能变动</li>
+          </ul>
+          <p>结论：把 OpenIDEA 当成一款独立的新 IDE 来评估，而不是 IDEA 的某个发行版。</p>
+        </article>
+      </div>
+
+      <div class="scroll-hint">→ 横向滑动查看完整表格</div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>维度</th><th>一手来源的口径</th><th>怎么读</th></tr></thead>
+          <tbody>
+            <tr><td><b>License</b></td><td>Apache-2.0</td><td>可商用；README 明确声明与 JetBrains 无关联</td></tr>
+            <tr><td><b>当前版本</b></td><td>最新 stable v0.1.59，nightly 持续</td><td>0.1.x 意味着接口与交互仍可能变</td></tr>
+            <tr><td><b>社区规模</b></td><td>★ 14,273 / Fork 1,403 / Open issues 498（截至 2026-12-13）</td><td>快照值，逐日变动</td></tr>
+            <tr><td><b>生态背景</b></td><td>JetBrains 于 2025-12-08 宣布 Fleet 于 2025-12-22 停止下载</td><td>官方资源转向 agentic 开发环境（后定名 Air）；轻量 IDE 的生态位由第三方接上</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ============ 03 基准 ============ -->
+    <section class="section">
+      <div class="section-head">
+        <div class="section-no k">03</div>
+        <div class="section-meta">
+          <div class="label k">基准 · BENCHMARK</div>
+          <h2>12.0× 与 8.4%：数字准确，条件必须一起说</h2>
+          <p>这是整张卡最容易被误读的一段。原始数据只有一组：一个项目、一台机器、一次官方自测。</p>
+        </div>
+      </div>
+
+      <div class="callout red" style="margin-bottom:12px">
+        <b>先写清楚不可推论的部分：</b>下面是 OpenIDEA 与 IntelliJ IDEA 2026.2.3 的<b>官方自测</b>结果，采集条件是打开 <b>freqtrade</b>（Python，约 770 个文件）、<b>warm caches</b>、<b>5 次取中位数</b>、<b>Windows 11 + 32 核 AMD + 62GB RAM</b>、OpenIDEA 用 main 分支 release build、IDEA 用默认设置与默认插件。不同的项目规模、语言栈、硬件、插件组合下，这组数字不可直接套用。
+      </div>
+
+      <div class="scroll-hint">→ 横向滑动查看完整表格</div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>指标</th><th>OpenIDEA</th><th>IDEA 2026.2.3</th><th>差异</th></tr></thead>
+          <tbody>
+            <tr><td>窗口出现</td><td class="num">0.9s</td><td class="num">3.1s</td><td class="num">—</td></tr>
+            <tr><td>就绪（CPU 稳定）</td><td class="num">1.1s</td><td class="num">13.2s</td><td class="num">12.0×</td></tr>
+            <tr><td>内存 USS（全进程）</td><td class="num">169MB</td><td class="num">2011MB</td><td class="num">8.4%</td></tr>
+            <tr><td>CPU 时间</td><td class="num">2.4s</td><td class="num">47.9s</td><td class="num">约 1/20</td></tr>
+            <tr><td>空闲 CPU</td><td class="num">4%</td><td class="num">7%</td><td class="num">—</td></tr>
+            <tr><td>退出</td><td class="num">0.3s</td><td class="num">5.9s</td><td class="num">—</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="grid-3">
+        <article class="risk" data-accent="red">
+          <div class="n">1</div>
+          <h4>就绪 ≠ 同样的工作</h4>
+          <p>README 原话是：IDEA 对 Python 分析得更深，所以两边的 "ready" 不代表同样的工作量。13.2 秒里 IDEA 做了更多分析，而不是单纯更慢。</p>
+        </article>
+        <article class="risk" data-accent="blue">
+          <div class="n">2</div>
+          <h4>这是自测，不是第三方复现</h4>
+          <p>数据由项目方产出。加分项是对照脚本放在仓库 <code>perf/compare</code> 目录，任何人都能拿自己的项目跑一遍。</p>
+        </article>
+        <article class="risk" data-accent="dark">
+          <div class="n">3</div>
+          <h4>169MB 不是通用承诺</h4>
+          <p>169MB 只是这一个场景的实测值。README 并未把「常驻内存 200MB 以内」写成通用指标，不要把它当成对任何项目的承诺。</p>
+        </article>
+      </div>
+    </section>
+
+    <!-- ============ 04 Agents ============ -->
+    <section class="section">
+      <div class="section-head">
+        <div class="section-no b">04</div>
+        <div class="section-meta">
+          <div class="label b">Agent · CLI</div>
+          <h2>不带模型与账号，用你自己的 CLI 和订阅</h2>
+          <p>OpenIDEA 自带一个 Agents 工具窗口。里面跑的不是它托管的模型，而是你机器上已经装好、已经登录的 CLI 工具，费用与额度走你自己的账号。</p>
+        </div>
+      </div>
+
+      <div class="grid-2" style="margin-bottom:14px">
+        <article class="card">
+          <div class="tagrow"><span class="tag blue">机制</span></div>
+          <h3>三种协议路径</h3>
+          <p>OpenIDEA 不实现模型、不托管账号，只负责按各自协议拉起本机 CLI 并收发消息。18 个内置 agent 分三种接法：</p>
+          <ul>
+            <li><b>Claude Code</b>：走其自带的 stream-json 协议</li>
+            <li><b>Codex</b>：走 <code>codex app-server</code></li>
+            <li><b>其余 16 个走 ACP</b>（Agent Client Protocol）：如 Gemini CLI <code>--experimental-acp</code>、GitHub Copilot <code>copilot --acp</code>、Cursor <code>cursor-agent acp</code> 等</li>
+            <li>设置里可搜索、安装、更新、移除 ACP Registry 中的 agent，安装时做 SHA-256 校验</li>
+          </ul>
+        </article>
+        <article class="card">
+          <div class="tagrow"><span class="tag red">限制</span><span class="tag dark">文档明示</span></div>
+          <h3>三条硬约束</h3>
+          <ul>
+            <li><b>凭据与订阅是你的</b>：agent 用你自己的账号和额度，IDE 不代理也不计量</li>
+            <li><b>worktree 需要仓库状态</b>：项目必须是 Git 仓库，且至少有一次提交</li>
+            <li><b>未信任项目里 agent 不可用</b>：信任机制与主流 IDE 一致</li>
+          </ul>
+        </article>
+      </div>
+
+      <div class="scroll-hint">→ 横向滑动查看完整表格</div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>能力</th><th>官方文档描述</th><th>对使用者的含义</th></tr></thead>
+          <tbody>
+            <tr><td><b>18 个内置 Agent</b></td><td>Claude Code、Codex、Gemini CLI、GitHub Copilot、Cursor、OpenCode、Qwen Code、Qoder、Qoder CN、CodeBuddy、Kimi CLI、Goose、Auggie、Kiro、Jcode、Mistral Vibe、Hermes Agent、Google Antigravity</td><td>覆盖面比一般 IDE 宽，但每个都要本机单独装好并配好登录态</td></tr>
+            <tr><td><b>worktree 隔离</b></td><td>任务可在新建 Git worktree（<code>agent/…</code> 分支、项目旁 <code>.worktrees</code> 目录）中运行，不动本地 checkout</td><td>可以审 diff、按回合回滚；前提是仓库有提交</td></tr>
+            <tr><td><b>MCP</b></td><td>内置 IDE MCP server，默认 127.0.0.1 + bearer token，默认关闭；可自动发现 <code>~/.claude.json</code>、<code>~/.codex/config.toml</code> 等已有配置；每个任务可单独开关各 server</td><td>不需要从零配 MCP，但也别指望它是「一站式 MCP 市场」</td></tr>
+            <tr><td><b>凭据</b></td><td>使用你自己的凭据与订阅，IDE 不代理不计量</td><td>费用与额度完全走你自己的账号</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="callout">
+        <b>官方文档已确认的任务内交互：</b>任务页可见 agent 的回复、推理、计划、工具调用与其启动的子智能体；运行中发出的消息默认排队（可编辑、可删除）；Claude Code、Codex、GitHub Copilot 以及声明 <code>_session/steering</code> 的 ACP agent 支持回合中插话纠偏（Steer）；对任意回复可 Branch Conversation，从该点另起新任务。至于「展示每次工具调用耗时」这类更细的界面描述，官方文档未见明文，不要当作已有能力依赖。
+      </div>
+    </section>
+
+    <!-- ============ 05 语言分析 ============ -->
+    <section class="section">
+      <div class="section-head">
+        <div class="section-no">05</div>
+        <div class="section-meta">
+          <div class="label">语言 · LSP</div>
+          <h2>Java 有自研引擎，Python 全部外包给 LSP</h2>
+          <p>「60+ 种语言」是官方口径，但不同语言的实现路径差别很大：Java 有自研方案，Python 明确没有自己的分析器。</p>
+        </div>
+      </div>
+
+      <div class="scroll-hint">→ 横向滑动查看完整表格</div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>语言</th><th>默认方案</th><th>可切换 / 兜底</th><th>要点</th></tr></thead>
+          <tbody>
+            <tr><td><b>Java</b></td><td><code>java-analyzer</code>（l0ng-ai 自研，原生无需 JVM）</td><td>JDT LS / kmp-lsp</td><td>自研引擎在 <code>l0ng-ai/java-analyzer</code>，与 IDEA 同源思路但不是同一套实现</td></tr>
+            <tr><td><b>Kotlin</b></td><td>JetBrains Kotlin LSP</td><td>—</td><td>依赖外部语言服务器进程</td></tr>
+            <tr><td><b>Python</b></td><td>basedpyright</td><td>Pyright / ty / Pyrefly</td><td>官方文档原话：<b>the IDE has no Python analysis of its own</b>——分析全部来自 LSP</td></tr>
+            <tr><td><b>Python lint/format</b></td><td>Ruff</td><td>—</td><td>仅在项目本身有 Ruff 配置时生效</td></tr>
+            <tr><td><b>类型检查并发</b></td><td>一次只跑一个类型检查器</td><td>—</td><td>切换分析器不是并行叠加</td></tr>
+            <tr><td><b>其他语言</b></td><td>官方口径 60+ 语言</td><td>—</td><td>补全、跳转、重命名靠 LSP，断点调试靠 DAP</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="grid-2">
+        <article class="card">
+          <div class="tagrow"><span class="tag blue">推论</span></div>
+          <h3>这对日常意味着什么</h3>
+          <p>依赖 JVM 插件生态的重型 Java 工具链，是它现阶段最明显的短板：插件系统还只是 preview，Marketplace 头部是 Spring 系列工具（2026-12-05 快照，下载量 4.2k–9.1k），像 MyBatisX 这类特定插件暂时没有平替。LSP 方案的深度重构能力与 IDEA 多年沉淀的引擎仍有差距。</p>
+        </article>
+        <article class="card">
+          <div class="tagrow"><span class="tag red">注意</span></div>
+          <h3>Python 项目的实际体验</h3>
+          <p>Python 分析完全外置，意味着你得自己装好 basedpyright / Pyright / ty / Pyrefly 之一，并处理它与项目环境的配合。官方也明说了这一点，不要误以为 IDE 自带 Python 智能。</p>
+        </article>
+      </div>
+    </section>
+
+    <!-- ============ 06 键位与插件 ============ -->
+    <section class="section">
+      <div class="section-head">
+        <div class="section-no b">06</div>
+        <div class="section-meta">
+          <div class="label b">迁移 · PLUGIN</div>
+          <h2>键位是够用的，插件生态还刚起步</h2>
+          <p>「迁移友好」这个印象主要来自键位和配置导入；插件侧则需要明确它是 preview 状态。</p>
+        </div>
+      </div>
+
+      <div class="grid-2" style="margin-bottom:14px">
+        <article class="card">
+          <div class="tagrow"><span class="tag blue">键位</span><span class="tag dark">bundled 6 套</span></div>
+          <h3>内置键位只有 6 套</h3>
+          <ul>
+            <li>IntelliJ macOS / Windows（默认）</li>
+            <li>VS Code macOS / Windows</li>
+            <li>Eclipse macOS / Windows</li>
+            <li>官方 Keymaps 文档当前只列以上 6 套；Visual Studio / ReSharper / NetBeans / Emacs 不在内置列表</li>
+            <li>内置之外可自建：Duplicate 一套自带键模再改单个快捷键</li>
+            <li>Vim 模式：Tools › Vim，读取 <code>~/.ideavimrc</code>（或 <code>~/.openideavimrc</code>）</li>
+          </ul>
+          <p>需要 VS / ReSharper / Emacs 键位的，先按自带键模改造或自建，不要预期开箱即用。</p>
+        </article>
+        <article class="card">
+          <div class="tagrow"><span class="tag red">迁移</span></div>
+          <h3>能导入什么</h3>
+          <ul>
+            <li><b>JetBrains IDE</b>：配色、键位、字体、Live Templates、Tabs/Indents、运行配置（<code>.run</code> / <code>.idea</code>）等，导入前有确认清单</li>
+            <li><b>明确不导</b>：Inspection profiles、插件，以及除 Tabs/Indents 外的 code style 选项——确认框会列为 skipped；VS Code 的 <code>settings.json</code> 与 extensions 也不导</li>
+            <li><b>VS Code</b>：键位与 <code>launch.json</code> 可导</li>
+            <li><b>Eclipse</b>：Java 可挂自定义 formatter XML；多项目用 Workspace / Attach Project（无 perspectives）</li>
+          </ul>
+          <p>从 IDEA 迁过来最顺，但代码检查配置要手动重建；从 VS Code 迁过来要预期打折，从 Emacs/NetBeans 迁过来基本等于重配。</p>
+        </article>
+      </div>
+
+      <div class="scroll-hint">→ 横向滑动查看完整表格</div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>项</th><th>状态</th><th>细节</th></tr></thead>
+          <tbody>
+            <tr><td><b>插件运行方式</b></td><td>WebAssembly 组件</td><td>wasmtime + component model + WASI preview 2，能力（capability）授权制；主题 / 图标 / 语言类插件无需写代码</td></tr>
+            <tr><td><b>插件 API 版本</b></td><td>1.22.0 随 v0.1.59 发布</td><td>main 分支已有 1.23.0 在开发；1.0 起于 v0.1.36</td></tr>
+            <tr><td><b>成熟度</b></td><td><b>官方口径：preview</b></td><td>插件系统以预览状态发布，接口仍可能变动</td></tr>
+            <tr><td><b>Marketplace</b></td><td>刚起步</td><td>2026-12-05 快照，头部为 Spring 系列工具，下载量 4.2k–9.1k</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ============ 07 远程 ============ -->
+    <section class="section">
+      <div class="section-head">
+        <div class="section-no k">07</div>
+        <div class="section-meta">
+          <div class="label k">远程 · REMOTE</div>
+          <h2>远程开发：openidea-server 与三种运行目标</h2>
+          <p>远程能力有一手文档支撑；「浏览器模式直接用 IDE」则没有依据，不要据此做选型。</p>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <article class="card">
+          <div class="tagrow"><span class="tag blue">已确认</span></div>
+          <h3>openidea-server</h3>
+          <ul>
+            <li>开发文档与 mise 任务（<code>dogfood:servers</code>）都提到 <code>openidea-server</code></li>
+            <li>构建 Linux x86_64 / aarch64 二进制用于 Remote Development</li>
+            <li>SSH host、WSL、dev container 都是一手文档确认的运行目标</li>
+          </ul>
+        </article>
+        <article class="card">
+          <div class="tagrow"><span class="tag red">未确认</span></div>
+          <h3>浏览器模式</h3>
+          <p>「甚至能以浏览器模式直接用 IDE」的说法没有一手来源支撑。文档中 <code>pnpm dev</code> 的纯浏览器运行属于开发模式，且没有 Rust 后端，不能当成产品功能。</p>
+        </article>
+      </div>
+    </section>
+
+    <!-- ============ 08 安装与验证 ============ -->
+    <section class="section">
+      <div class="section-head">
+        <div class="section-no">08</div>
+        <div class="section-meta">
+          <div class="label">上手 · INSTALL &amp; VERIFY</div>
+          <h2>装完之后，先做这五步验证</h2>
+          <p>版本迭代很快，把官方数字当广告看不如自己跑一遍。下面是安装路径与可复现的验证步骤。</p>
+        </div>
+      </div>
+
+      <div class="code-block">
+        <div class="cmt"><span class="d"># macOS：Homebrew cask</span>
+<span class="k">brew install</span> --cask l0ng-ai/tap/openidea
+
+<span class="d"># 其余平台：从 GitHub Releases 下载对应平台安装包</span>
+<span class="d"># https://github.com/l0ng-ai/openidea/releases</span>
+
+<span class="d"># 从源码构建（需要 Node 22 + pnpm 11 + Rust >= 1.96）</span>
+<span class="k">git clone</span> https://github.com/l0ng-ai/openidea.git
+<span class="k">pnpm install</span>
+<span class="k">pnpm tauri dev</span></div>
+      </div>
+
+      <div class="steps">
+        <div class="step">
+          <div class="step-n">1</div>
+          <div><div class="st">装一个，然后只开一个项目</div><p class="sc">先在日常工程里开一次，观察窗口出现时间与常驻内存。README 的 169MB 是个参考线，不是承诺——你的项目规模决定真实数字。</p></div>
+        </div>
+        <div class="step">
+          <div class="step-n">2</div>
+          <div><div class="st">在自己的项目上复跑对照脚本</div><p class="sc">仓库 <code>perf/compare</code> 目录带对照脚本。把它跑在自己的工程上，而不是引用官方那组 freqtrade 数字。</p></div>
+        </div>
+        <div class="step">
+          <div class="step-n">3</div>
+          <div><div class="st">验证 Agent 前置条件</div><p class="sc">本机装好并登录至少一个 CLI（Claude Code / Codex 等），确认项目是 Git 仓库且至少有一次提交，确认项目已被信任——这三条缺一个，Agents 窗口就派不了活。worktree 任务还需要仓库能建 worktree。</p></div>
+        </div>
+        <div class="step">
+          <div class="step-n">4</div>
+          <div><div class="st">检查语言分析是否真的在跑</div><p class="sc">Python 项目确认 basedpyright（或你选的 Pyright / ty / Pyrefly）已就位；Java 项目确认 <code>java-analyzer</code> 或 JDT LS 已就位。没有语言服务器进程，补全和跳转就是空的。</p></div>
+        </div>
+        <div class="step">
+          <div class="step-n">5</div>
+          <div><div class="st">对齐键位与迁移配置</div><p class="sc">先切到 IntelliJ 键位，再从 JetBrains 侧导入配色、键位、字体、Live Templates。VS Code 用户只能拿键位与 launch.json，settings.json 与扩展不迁。</p></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ 09 边界与行动 ============ -->
+    <section class="section">
+      <div class="section-head">
+        <div class="section-no k">09</div>
+        <div class="section-meta">
+          <div class="label k">边界 · ACTION</div>
+          <h2>适合谁，什么时候别用</h2>
+          <p>按当前证据，而不是按宣传口径。</p>
+        </div>
+      </div>
+
+      <div class="grid-3" style="margin-bottom:14px">
+        <article class="card">
+          <div class="tagrow"><span class="tag blue">适合</span></div>
+          <h3>现在就能受益的人</h3>
+          <ul>
+            <li>已经是 IDEA 用户，想降低常驻开销又不想重学键位</li>
+            <li>已有本机 CLI Agent 订阅，希望在 IDE 里看 diff、跑测试</li>
+            <li>低配笔记本 + 远程 Linux 服务器的组合</li>
+            <li>愿意用主力工程做实测、并接受 0.1.x 迭代节奏的人</li>
+          </ul>
+        </article>
+        <article class="card">
+          <div class="tagrow"><span class="tag red">暂时不适合</span></div>
+          <h3>等一等的人</h3>
+          <ul>
+            <li>依赖 JVM 插件生态的重型 Java 工具链（MyBatisX 这类暂无平替）</li>
+            <li>需要 IDEA 级深度重构能力的场景</li>
+            <li>要求「稳定不跳版本」的团队流程</li>
+            <li>打算今天就全面替换 IDEA 的团队</li>
+          </ul>
+        </article>
+        <article class="card">
+          <div class="tagrow"><span class="tag dark">建议</span></div>
+          <h3>把它当补充</h3>
+          <p>现阶段更实际的用法是让 OpenIDEA 当 IDEA 的补充：拿它跑轻量项目、跑 Agent 任务、看 diff，用自己的项目实测性能，而不是立刻迁移主力工程。</p>
+        </article>
+      </div>
+
+      <div class="quote-block" style="margin-bottom:14px">
+        <b>收口：</b>OpenIDEA 当下最实用的价值，是把本机 CLI Agent 的调度、diff 审查与 worktree 隔离装进一个轻量窗口。把它当 IDEA 的补充：轻量项目、Agent 任务、看 diff，用自己的工程实测性能，而不是立刻迁移主力工程。
+      </div>
+
+      <div class="link-grid">
+        <a class="link-item" href="https://github.com/l0ng-ai/openidea" target="_blank" rel="noreferrer">
+          <span class="lt">官方仓库（含 perf/compare 对照脚本）</span>
+          <span class="lu">https://github.com/l0ng-ai/openidea</span>
+        </a>
+        <a class="link-item" href="https://mp.weixin.qq.com/s/IOR_UX9dkWrmOv4zflhQSw" target="_blank" rel="noreferrer">
+          <span class="lt">原文：IDEA 太耗资源？快来试试 Rust 重写轻量版的 IDEA</span>
+          <span class="lu">https://mp.weixin.qq.com/s/IOR_UX9dkWrmOv4zflhQSw</span>
+        </a>
+        <a class="link-item" href="https://openidea.sh/en/guide/agents" target="_blank" rel="noreferrer">
+          <span class="lt">官方文档 · Agents</span>
+          <span class="lu">https://openidea.sh/en/guide/agents</span>
+        </a>
+        <a class="link-item" href="https://openidea.sh/en/guide/mcp" target="_blank" rel="noreferrer">
+          <span class="lt">官方文档 · MCP</span>
+          <span class="lu">https://openidea.sh/en/guide/mcp</span>
+        </a>
+        <a class="link-item" href="https://openidea.sh/en/guide/keymap" target="_blank" rel="noreferrer">
+          <span class="lt">官方文档 · Keymap</span>
+          <span class="lu">https://openidea.sh/en/guide/keymap</span>
+        </a>
+        <a class="link-item" href="https://openidea.sh/en/guide/migrate" target="_blank" rel="noreferrer">
+          <span class="lt">官方文档 · 迁移</span>
+          <span class="lu">https://openidea.sh/en/guide/migrate</span>
+        </a>
+        <a class="link-item" href="https://openidea.sh/en/languages/java" target="_blank" rel="noreferrer">
+          <span class="lt">官方文档 · Java 语言支持</span>
+          <span class="lu">https://openidea.sh/en/languages/java</span>
+        </a>
+        <a class="link-item" href="https://openidea.sh/en/languages/python" target="_blank" rel="noreferrer">
+          <span class="lt">官方文档 · Python 语言支持</span>
+          <span class="lu">https://openidea.sh/en/languages/python</span>
+        </a>
+        <a class="link-item" href="https://openidea.sh/en/plugins/versioning" target="_blank" rel="noreferrer">
+          <span class="lt">官方文档 · 插件版本策略</span>
+          <span class="lu">https://openidea.sh/en/plugins/versioning</span>
+        </a>
+        <a class="link-item" href="https://openidea.sh/en/contribute/setup" target="_blank" rel="noreferrer">
+          <span class="lt">官方文档 · 开发环境设置</span>
+          <span class="lu">https://openidea.sh/en/contribute/setup</span>
+        </a>
+        <a class="link-item" href="https://blog.jetbrains.com/fleet/2025/12/the-future-of-fleet/" target="_blank" rel="noreferrer">
+          <span class="lt">JetBrains 官方博客 · Fleet 停止下载与转向</span>
+          <span class="lu">https://blog.jetbrains.com/fleet/2025/12/the-future-of-fleet/</span>
+        </a>
+        <a class="link-item" href="https://api.github.com/repos/l0ng-ai/openidea" target="_blank" rel="noreferrer">
+          <span class="lt">GitHub API · 仓库元数据（Star / Fork / issues）</span>
+          <span class="lu">https://api.github.com/repos/l0ng-ai/openidea</span>
+        </a>
+      </div>
+
+      <div class="rule"></div>
+      <p class="source-note">事实核验于 2026-12-13；Star / Fork / issues 为当日快照，逐日变动。性能与版本数据来自项目官方 README 与 GitHub API，原始出处已在正文标注。OpenIDEA 与 JetBrains 无关联，IntelliJ IDEA 为 JetBrains 商标。</p>
+    </section>
+
+  </main>
+</body>
+</html>
