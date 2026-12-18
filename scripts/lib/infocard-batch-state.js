@@ -7,6 +7,7 @@ const CARD_STATES = Object.freeze([
   'DISCOVERED', 'FACTS_FROZEN', 'THEME_FROZEN', 'AUTHORING_READY', 'AUTHORING_DONE',
   'STATIC_PREFLIGHT_PASSED', 'PROMOTED', 'VISUAL_PENDING', 'VISUAL_PASSED',
   'BUILD_PASSED', 'VERIFY_PASSED', 'COMMITTED', 'PUSHED', 'PUBLIC_VERIFIED',
+  'RELEASED_PENDING_REVIEW',
 ]);
 const BLOCKED_STATES = Object.freeze([
   'BLOCKED_RESEARCH', 'BLOCKED_AUTHORING', 'BLOCKED_THEME', 'BLOCKED_PROMOTION',
@@ -41,7 +42,7 @@ const STAGE_BLOCKED_STATE = Object.freeze({
   public_verification: 'BLOCKED_PUBLIC',
   closeout: 'BLOCKED_INTEGRATION',
 });
-const FINAL_STATES = new Set(['COMMITTED', 'PUSHED', 'PUBLIC_VERIFIED']);
+const FINAL_STATES = new Set(['COMMITTED', 'PUSHED', 'PUBLIC_VERIFIED', 'RELEASED_PENDING_REVIEW']);
 
 function stageSuccessState(stage) {
   return STAGE_SUCCESS_STATE[stage] || null;
@@ -79,9 +80,12 @@ function applyStageOutcome(state, slug, stage, outcome = {}) {
     return { previous, next, slug };
   }
   const next = stageSuccessState(stage);
-  if (next) transition(state, slug, next, { stage, ...outcome });
+  // closeout 按 release 处置区分终态：RELEASED_PENDING_REVIEW（已发布待人工审查）
+  // 与 PUBLIC_VERIFIED（已发布且验收完成），不得把待审发布记成验收完成。
+  const resolvedNext = stage === 'closeout' && terminalState === 'RELEASED_PENDING_REVIEW' ? 'RELEASED_PENDING_REVIEW' : next;
+  if (resolvedNext) transition(state, slug, resolvedNext, { stage, ...outcome });
   markSharedStageProgress(state, stage);
-  return { previous, next: next || previous, slug };
+  return { previous, next: resolvedNext || previous, slug };
 }
 
 function createEmptyCard() {

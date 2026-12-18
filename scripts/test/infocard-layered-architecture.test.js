@@ -421,3 +421,81 @@ test('缺失处理器会在合并后的入口链上 fail closed', () => {
   assert.equal(result.status, 'blocked');
   assert.equal(result.stopped_at, 'infocard-router');
 });
+
+// ---- RELEASED_PENDING_REVIEW：预算耗尽后的「已发布待人工审查」有条件放行 ----
+
+// docs/current.html 的真实待审发布夹具：真实 HTML + RELEASED_PENDING_REVIEW manifest
+// （两条 infrastructure_failure 记录 + pending_review_reason），可通过 verify-visual-gate release 校验。
+function buildPendingReviewFixture({ withReason = true } = {}) {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'layered-pending-review-'));
+  writeFixture(root, 'docs/current.html', 'current-html');
+  const manifest = {
+    target: 'docs/current.html',
+    html_sha256: CURRENT_HTML_SHA,
+    review_status: 'RELEASED_PENDING_REVIEW',
+    theme_match: true,
+    visual_failure_attempts: [
+      { name: 'capture-1', type: 'infrastructure_failure', outcome: 'failed', evidence_gap: true, error_category: 'capture_timeout' },
+      { name: 'review-1', type: 'infrastructure_failure', outcome: 'failed', evidence_gap: true, error_category: 'vision_503' },
+    ],
+    repair_rounds: [],
+  };
+  if (withReason) manifest.pending_review_reason = 'visual tool exhausted after the initial check plus two evidence-backed retries';
+  writeFixture(root, '.visual-evidence/current/manifest.json', JSON.stringify(manifest, null, 2));
+  return root;
+}
+const PENDING_ROOT = buildPendingReviewFixture();
+const PENDING_NO_REASON_ROOT = buildPendingReviewFixture({ withReason: false });
+const pendingReviewQuality = (overrides = {}) => ({
+  status: 'released_pending_review',
+  html_sha256: CURRENT_HTML_SHA,
+  target: 'docs/current.html',
+  issues: [issue('Critical', 'contrast')],
+  ...overrides,
+});
+
+test('RELEASED_PENDING_REVIEW 预算耗尽后可发布为已发布待审，终态显式区分且失败关闭', () => {
+  /**
+   * Given：视觉工具预算耗尽（首次检查 + 两条有证据缺口的失败尝试）的真实 manifest。
+   * When：以 released_pending_review 质量声明请求发布，并分别给出缺失/伪造证据的对照。
+   * Then：只有真实 manifest 通过真实 release 门禁校验时才放行，交付终态是
+   *       RELEASED_PENDING_REVIEW（带需要人工审核协议头），不是验收完成、不是视觉通过；
+   *       无 manifest、缺 pending_review_reason 或预算轮次不足时失败关闭。
+   * 防回归：待审发布不得伪装成用户接受或视觉通过；历史状态字符串不得借道放行。
+   */
+  const plan = buildRunPlan({ mode: 'publish', deliveryMode: 'direct', publishAuthorized: true, repairRound: 1, quality: pendingReviewQuality() }, { root: PENDING_ROOT });
+  assert.equal(plan.delivery.publishes, true);
+  assert.equal(plan.delivery.release_disposition, 'RELEASED_PENDING_REVIEW');
+  assert.equal(plan.delivery.result_protocol_header, '需要人工审核');
+  // 真实 HTML 但无 RELEASED_PENDING_REVIEW manifest（FIXTURE_ROOT 的 docs/current.html 无 manifest）：失败关闭。
+  const noManifest = buildRunPlan({ mode: 'publish', deliveryMode: 'direct', publishAuthorized: true, repairRound: 1, quality: pendingReviewQuality() }, { root: FIXTURE_ROOT });
+  assert.equal(noManifest.delivery.status, 'blocked');
+  // manifest 缺 pending_review_reason：失败关闭。
+  const noReason = buildRunPlan({ mode: 'publish', deliveryMode: 'direct', publishAuthorized: true, repairRound: 1, quality: pendingReviewQuality() }, { root: PENDING_NO_REASON_ROOT });
+  assert.equal(noReason.delivery.status, 'blocked');
+  // 预算轮次不足（repairRound 0）：失败关闭。
+  const noBudget = buildRunPlan({ mode: 'publish', deliveryMode: 'direct', publishAuthorized: true, repairRound: 0, quality: pendingReviewQuality() }, { root: PENDING_ROOT });
+  assert.equal(noBudget.delivery.status, 'blocked');
+  // 哈希绑定错误：失败关闭。
+  const wrongHash = buildRunPlan({ mode: 'publish', deliveryMode: 'direct', publishAuthorized: true, repairRound: 1, quality: pendingReviewQuality({ html_sha256: DEMO_SHA, target: 'docs/demo.html' }) }, { root: PENDING_ROOT });
+  assert.equal(wrongHash.delivery.status, 'blocked');
+  // 未决的用户接受状态不得借道待审放行。
+  const stillPending = buildRunPlan({ mode: 'publish', deliveryMode: 'direct', publishAuthorized: true, repairRound: 1, quality: { status: 'user_acceptance_required', issues: [issue('Major')] } });
+  assert.equal(stillPending.delivery.status, 'blocked');
+});
+
+test('RELEASED_PENDING_REVIEW 在 runStages 发布阶段同样需要真实证据与完成复审', () => {
+  /**
+   * Given：待审发布质量声明 + acceptedArtifact + 完成的视觉复审。
+   * When：执行 Publish 阶段。
+   * Then：证据齐全时阶段完成（终态语义是已发布待审）；缺复审或缺 artifact 仍失败关闭。
+   * 防回归：待审路径不得绕过 acceptedArtifact 与 visualReviewCompleted 前置。
+   */
+  const handler = () => ({ status: 'completed', summary: 'publish', artifacts: { acceptedArtifact: true }, issues: [], next: null });
+  const done = runStages({ mode: 'publish', repairRound: 1, quality: pendingReviewQuality(), artifacts: { acceptedArtifact: true }, visualReviewCompleted: true }, { 'infocard-publish': handler }, { root: PENDING_ROOT });
+  assert.equal(done.status, 'completed');
+  const noReview = runStages({ mode: 'publish', repairRound: 1, quality: pendingReviewQuality(), artifacts: { acceptedArtifact: true }, visualReviewCompleted: false }, { 'infocard-publish': handler }, { root: PENDING_ROOT });
+  assert.equal(noReview.status, 'blocked');
+  const noArtifact = runStages({ mode: 'publish', repairRound: 1, quality: pendingReviewQuality(), artifacts: {}, visualReviewCompleted: true }, { 'infocard-publish': handler }, { root: PENDING_ROOT });
+  assert.equal(noArtifact.status, 'blocked');
+});

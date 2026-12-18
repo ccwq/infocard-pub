@@ -12,6 +12,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const { validateCapturePlan } = require('./lib/capture-plan');
+const { stableDefectId } = require('./lib/visual-exception-policy');
 
 function error(field, message) { return { field, message }; }
 function sha256File(file) { return crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex'); }
@@ -254,6 +255,65 @@ function checkVisualException(manifest, htmlHash, htmlTextHash) {
   return errors;
 }
 
+/**
+ * Validate the RELEASED_PENDING_REVIEW disposition（已发布待人工审查）.
+ *
+ * 预算耗尽后的有条件放行处置，绝不是视觉通过：
+ * - 工具耗尽路线：恰好两条 infrastructure_failure 记录（首次检查 + 最多两轮有新证据的重试），
+ *   不得伪造截图或复审证据，且必须写 pending_review_reason。
+ * - 缺陷路线：至少一轮真实修复，且 final_review 仍记录已确认的 Critical/Major（逐条稳定 ID 清单）。
+ * 敏感信息、事实/功能错误、内容缺失、构建或推送失败不在此路径内，仍无条件阻止发布。
+ */
+function checkReleasedPendingReview(manifest, htmlHash, htmlTextHash, manifestDir) {
+  const errors = checkVisualException(manifest, htmlHash, htmlTextHash);
+  if (typeof manifest.pending_review_reason !== 'string' || manifest.pending_review_reason.trim() === '') {
+    errors.push(error('manifest.pending_review_reason', 'must record why this release is pending human review (tool exhaustion or unresolved confirmed defects)'));
+  }
+  if (manifest.visual_pass === true || manifest.visual_passed === true) {
+    errors.push(error('manifest.visual_pass', 'RELEASED_PENDING_REVIEW is not a visual pass and must not claim one'));
+  }
+  const attempts = Array.isArray(manifest.visual_failure_attempts) ? manifest.visual_failure_attempts : [];
+  const toolExhausted = attempts.length === 2 && attempts.every((a) => a && a.type === 'infrastructure_failure');
+  const finalReview = manifest.final_review && typeof manifest.final_review === 'object' ? manifest.final_review : null;
+  const finalCritical = numberField(finalReview && finalReview.critical);
+  const finalMajor = numberField(finalReview && finalReview.major);
+  const defectRoute = Array.isArray(manifest.repair_rounds) && manifest.repair_rounds.length >= 1
+    && finalReview && finalCritical !== null && finalMajor !== null && (finalCritical > 0 || finalMajor > 0);
+  if (!toolExhausted && !defectRoute) {
+    errors.push(error('manifest.review_status', 'RELEASED_PENDING_REVIEW requires either exactly two infrastructure-failure attempts (visual tool exhausted after the initial check plus two evidence-backed retries) or at least one real repair round followed by a final review that still records confirmed critical/major defects'));
+    return errors;
+  }
+  if (defectRoute) {
+    // 已知缺陷必须逐条如实列出（稳定 ID 绑定 severity+description），不得清空、顶替或降级。
+    const list = finalReview.defects;
+    if (!Array.isArray(list) || list.length === 0) {
+      errors.push(error('manifest.final_review.defects', 'pending-review releases must list every confirmed critical/major defect'));
+    } else {
+      let listedCritical = 0;
+      let listedMajor = 0;
+      list.forEach((defect, i) => {
+        const prefix = `manifest.final_review.defects[${i}]`;
+        if (!defect || typeof defect !== 'object') { errors.push(error(prefix, 'defect record required')); return; }
+        if (!['critical', 'major'].includes(defect.severity)) errors.push(error(prefix + '.severity', 'critical or major required'));
+        else if (defect.severity === 'critical') listedCritical += 1; else listedMajor += 1;
+        if (typeof defect.description !== 'string' || defect.description.trim() === '') errors.push(error(prefix + '.description', 'description required'));
+        if (typeof defect.impact !== 'string' || defect.impact.trim() === '') errors.push(error(prefix + '.impact', 'impact required'));
+        if (['critical', 'major'].includes(defect.severity) && typeof defect.description === 'string' && defect.id !== stableDefectId(defect.severity, defect.description)) {
+          errors.push(error(prefix + '.id', 'id must be the stable hash of severity and description'));
+        }
+      });
+      if (listedCritical !== finalCritical || listedMajor !== finalMajor) {
+        errors.push(error('manifest.final_review.defects', `listed defect records must match the final review counts (${listedCritical} critical/${listedMajor} major listed vs ${finalCritical}/${finalMajor} reported)`));
+      }
+    }
+    // 复审截图必须真实存在、可读 PNG 且绑定内容哈希（与通过状态同级核验）。
+    if (typeof finalReview.screenshot_path === 'string' && finalReview.screenshot_path.trim()) {
+      errors.push(...checkScreenshotFile(manifestDir, finalReview.screenshot_path, finalReview.screenshot_sha256, 'manifest.final_review', true));
+    }
+  }
+  return errors;
+}
+
 const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
 /**
@@ -372,6 +432,9 @@ function checkManifest(manifestPath, htmlRelative, htmlHash, htmlTextHash, mode 
 
   const status = manifest.review_status || manifest.status || manifest.visual_status;
   const historical = mode === 'historical';
+  const pendingReview = status === 'RELEASED_PENDING_REVIEW';
+  const pendingAttempts = pendingReview && Array.isArray(manifest.visual_failure_attempts) ? manifest.visual_failure_attempts : [];
+  const pendingToolExhausted = pendingReview && pendingAttempts.length === 2 && pendingAttempts.every((a) => a && a.type === 'infrastructure_failure');
 
   // 没有 review_status 的 manifest 不能仅凭 hash 匹配获得发布授权。
   if (!status) {
@@ -392,10 +455,17 @@ function checkManifest(manifestPath, htmlRelative, htmlHash, htmlTextHash, mode 
     errors.push(...checkUserAcceptanceScreenshots(manifest, path.dirname(manifestPath.absolute)));
   }
 
-  if (manifest.route === 'light' && status !== 'VISUAL_EXCEPTION_AFTER_BUDGET') {
+  if (pendingReview) {
+    // 预算耗尽后的「已发布待人工审查」处置：机械校验预算记录与诚实标注，绝不视为视觉通过。
+    errors.push(...checkReleasedPendingReview(manifest, htmlHash, htmlTextHash, path.dirname(manifestPath.absolute)));
+  }
+
+  if (manifest.route === 'light' && status !== 'VISUAL_EXCEPTION_AFTER_BUDGET' && !pendingToolExhausted) {
     // D4：light 的 0/0 硬约束只属于通过路径；用户接受路径允许非零缺陷计数，
     // 但 light 的结构证据（capture plan、regions、contact sheets、geometry）仍然必须齐全。
-    const accepted = status === 'VISUAL_DEFECTS_USER_ACCEPTED';
+    // RELEASED_PENDING_REVIEW 缺陷路线同理允许非零计数；工具耗尽路线没有任何可核验的
+    // 截图证据（伪造即违规），整个 light 结构检查按证据缺口豁免。
+    const accepted = status === 'VISUAL_DEFECTS_USER_ACCEPTED' || pendingReview;
     errors.push(...checkLightRouteEvidence(manifest, accepted));
     for (const viewport of ['desktop', 'mobile']) {
       const geometry = manifest.geometry && manifest.geometry[viewport];
@@ -416,7 +486,7 @@ function checkManifest(manifestPath, htmlRelative, htmlHash, htmlTextHash, mode 
     } else {
       errors.push(error('manifest.review_status', 'VISUAL_EXCEPTION_AFTER_MAX_REPAIRS is a historical compatibility record; it cannot authorize a new publish (use VISUAL_PASSED or VISUAL_DEFECTS_USER_ACCEPTED)'));
     }
-  } else if (status && manifest.route !== 'light' && !['VISUAL_EXCEPTION_AFTER_BUDGET', 'VISUAL_DEFECTS_USER_ACCEPTED'].includes(status)) {
+  } else if (status && manifest.route !== 'light' && !['VISUAL_EXCEPTION_AFTER_BUDGET', 'VISUAL_DEFECTS_USER_ACCEPTED', 'RELEASED_PENDING_REVIEW'].includes(status)) {
     // Existing path: strict 0 critical / 0 major
     if (!['VISUAL_PASSED', 'PASSED', 'passed'].includes(status)) {
       errors.push(error('manifest.review_status', 'must be VISUAL_PASSED before push'));
@@ -449,6 +519,7 @@ function verifyFile(input, root, options) {
   errors.push(...checkNoBrokenThemeHtmlStylesheet(html, htmlRelative));
 
   const manifestPath = findManifestFor(options.manifest, htmlRelative, root);
+  let disposition = null;
   if (!manifestPath.absolute) {
     // release 模式发布必须有 manifest 证据；--no-require-evidence 只放宽 historical 兼容读取。
     if (options.requireEvidence || (options.mode || 'release') === 'release') {
@@ -456,9 +527,15 @@ function verifyFile(input, root, options) {
     }
   } else {
     errors.push(...checkManifest(manifestPath, htmlRelative, sha256File(htmlAbsolute), sha256Text(html), options.mode || 'release'));
+    // 处置区分：RELEASED_PENDING_REVIEW（已发布待人工审查）与 RELEASED_VERIFIED（验收完成）。
+    try {
+      const manifest = JSON.parse(fs.readFileSync(manifestPath.absolute, 'utf8'));
+      const status = manifest.review_status || manifest.status || manifest.visual_status;
+      disposition = status === 'RELEASED_PENDING_REVIEW' ? 'RELEASED_PENDING_REVIEW' : (status ? 'RELEASED_VERIFIED' : null);
+    } catch { disposition = null; }
   }
 
-  return { target: htmlRelative, manifest: manifestPath.absolute ? manifestPath.relative : null, valid: errors.length === 0, errors };
+  return { target: htmlRelative, manifest: manifestPath.absolute ? manifestPath.relative : null, disposition, valid: errors.length === 0, errors };
 }
 
 function main(argv, cwd = process.cwd()) {
@@ -469,7 +546,12 @@ function main(argv, cwd = process.cwd()) {
   const results = args.files.map((file) => verifyFile(file, cwd, args));
   const valid = results.every((result) => result.valid);
   // release 模式：valid 即授权发布；historical 模式：只做兼容校验，永不授权发布。
-  const output = { mode: args.mode, release_authorized: args.mode === 'release' ? valid : false, valid, results };
+  // release_disposition 区分终态：RELEASED_PENDING_REVIEW（已发布待人工审查，不是视觉通过）
+  // 与 RELEASED_VERIFIED（已发布且验收完成）；被阻断时为 BLOCKED。
+  const releaseDisposition = !valid
+    ? 'BLOCKED'
+    : (results.some((result) => result.disposition === 'RELEASED_PENDING_REVIEW') ? 'RELEASED_PENDING_REVIEW' : 'RELEASED_VERIFIED');
+  const output = { mode: args.mode, release_authorized: args.mode === 'release' ? valid : false, release_disposition: releaseDisposition, valid, results };
   if (args.mode === 'historical') output.notice = 'historical read validation only: exit 0 means the legacy record validated; it never authorizes a release';
   return { code: valid ? 0 : 1, output };
 }
@@ -480,4 +562,4 @@ if (require.main === module) {
   process.exitCode = outcome.code;
 }
 
-module.exports = { main, verifyFile, checkNoBrokenThemeHtmlStylesheet, checkManifest, checkDisposition, checkRepairRound, checkVisualException };
+module.exports = { main, verifyFile, checkNoBrokenThemeHtmlStylesheet, checkManifest, checkDisposition, checkRepairRound, checkVisualException, checkReleasedPendingReview };

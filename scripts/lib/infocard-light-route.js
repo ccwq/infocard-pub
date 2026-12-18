@@ -16,7 +16,7 @@ const HARD_STOPS = Object.freeze([
   { elapsed_ms: LIGHT_ROUTE_LIMIT_MS, checkpoint: 'terminal_state', action: 'terminate' },
 ]);
 
-const TERMINAL_STATES = Object.freeze(['PUBLISHED_VERIFIED', 'PAGES_PENDING', 'PUSH_FAILED', 'BLOCKED_AT_LOCAL_GATE']);
+const TERMINAL_STATES = Object.freeze(['PUBLISHED_VERIFIED', 'RELEASED_PENDING_REVIEW', 'PAGES_PENDING', 'PUSH_FAILED', 'BLOCKED_AT_LOCAL_GATE']);
 
 function buildTargetedGateCommands(htmlPath, metaPath = htmlPath + '.meta.yaml') {
   if (typeof htmlPath !== 'string' || !/^docs\/.+\.html$/.test(htmlPath)) throw new TypeError('htmlPath must be docs/<slug>.html');

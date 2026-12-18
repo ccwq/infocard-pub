@@ -118,10 +118,13 @@ function buildRunPlan(input = {}, options = {}) {
   const hasCritical = qualityIssues.some((issue) => issue.level === 'Critical');
   const review = evaluateQuality({ issues: qualityIssues, repairRound });
   const declaredQualityAccepted = isDeclaredQualityAccepted(quality, review, repairRound, evidenceRoot);
-  if (mode === 'publish' && !declaredQualityAccepted) return { task: { mode, audience: input.audience || 'unspecified', output: 'preview' }, stages: stagesForMode(mode), source: sourcePlan(input), quality: { ...review, declared_status: quality.status }, delivery: { mode: requestedMode, status: 'blocked', publishes: false, actions: [], reason: 'publish requires VISUAL_PASSED quality or a complete explicit user acceptance of the current defects (publish mode only)' } };
-  if (hasCritical && !declaredQualityAccepted && requestedMode !== 'preview') return { task: { mode, audience: input.audience || 'unspecified', output: 'preview' }, stages: stagesForMode(mode), source: sourcePlan(input), quality: review, delivery: { mode: requestedMode, status: 'blocked', publishes: false, actions: [], reason: 'critical visual defect requires repair or a complete explicit user acceptance of the current defects' } };
+  const declaredPendingReview = isDeclaredPendingReviewRelease(quality, review, repairRound, evidenceRoot);
+  // releaseCleared = 验收完成（通过或用户接受）或已发布待审（RELEASED_PENDING_REVIEW，仍需人工审查）。
+  const releaseCleared = declaredQualityAccepted || declaredPendingReview;
+  if (mode === 'publish' && !releaseCleared) return { task: { mode, audience: input.audience || 'unspecified', output: 'preview' }, stages: stagesForMode(mode), source: sourcePlan(input), quality: { ...review, declared_status: quality.status }, delivery: { mode: requestedMode, status: 'blocked', publishes: false, actions: [], reason: 'publish requires VISUAL_PASSED quality, a complete explicit user acceptance, or a mechanically validated RELEASED_PENDING_REVIEW record (publish mode only)' } };
+  if (hasCritical && !releaseCleared && requestedMode !== 'preview') return { task: { mode, audience: input.audience || 'unspecified', output: 'preview' }, stages: stagesForMode(mode), source: sourcePlan(input), quality: review, delivery: { mode: requestedMode, status: 'blocked', publishes: false, actions: [], reason: 'critical visual defect requires repair, a complete explicit user acceptance, or a mechanically validated RELEASED_PENDING_REVIEW record' } };
   if (review.status === 'blocked') return { task: { mode, audience: input.audience || 'unspecified', output: 'preview' }, stages: stagesForMode(mode), source: sourcePlan(input), quality: review, delivery: { mode: requestedMode, status: 'blocked', publishes: false, actions: [], reason: 'visual review requires its repair round and a final re-review' } };
-  if (requestedMode === 'direct' && review.status !== 'passed' && !(mode === 'publish' && declaredQualityAccepted)) return { task: { mode, audience: input.audience || 'unspecified', output: 'preview' }, stages: ['infocard-publish'], quality: review, delivery: { mode: 'direct', status: 'blocked', publishes: false, actions: [], reason: 'publication requires passed quality or a declared explicit user acceptance (publish mode only)' } };
+  if (requestedMode === 'direct' && review.status !== 'passed' && !(mode === 'publish' && releaseCleared)) return { task: { mode, audience: input.audience || 'unspecified', output: 'preview' }, stages: ['infocard-publish'], quality: review, delivery: { mode: 'direct', status: 'blocked', publishes: false, actions: [], reason: 'publication requires passed quality, a declared explicit user acceptance, or a validated pending-review release (publish mode only)' } };
   if (requestedMode === 'direct' && !input.publishAuthorized) return { task: { mode, audience: input.audience || 'unspecified', output: 'preview' }, stages: ['infocard-publish'], quality: review, delivery: { mode: 'direct', status: 'blocked', publishes: false, actions: [], reason: 'publication authorization required' } };
   const delivery = { mode: requestedMode, publishes: requestedMode === 'direct' && Boolean(input.publishAuthorized) };
   if (requestedMode === 'preview') {
@@ -129,6 +132,11 @@ function buildRunPlan(input = {}, options = {}) {
     delivery.status = review.needs_human_review ? 'needs_human_review' : 'ready';
   }
   if (requestedMode === 'direct') delivery.actions = ['build', 'index', 'resource-smoke', 'public-url-smoke'];
+  if (declaredPendingReview && requestedMode === 'direct') {
+    // 已发布待人工审查：交付终态显式区分，不是验收完成，也不是视觉通过。
+    delivery.release_disposition = 'RELEASED_PENDING_REVIEW';
+    delivery.status = 'released_pending_review';
+  }
   if (requestedMode === 'delegated') {
     delivery.actions = ['handoff-package'];
     delivery.publishes = false;
@@ -270,6 +278,31 @@ function isDeclaredQualityAccepted(quality, review, repairRound, root = PROJECT_
   return false;
 }
 
+// RELEASED_PENDING_REVIEW（已发布待人工审查）：预算耗尽后的有条件放行，不是用户接受、
+// 更不是视觉通过。与用户接受同级失败关闭：状态机亲自对真实目标文件运行 verify-visual-gate
+// release 校验，manifest 必须是 RELEASED_PENDING_REVIEW 且写明 pending_review_reason；
+// 预算记录（首次检查 + 最多两条有新证据的失败尝试）由机械门禁 checkReleasedPendingReview 校验。
+function verifiedPendingReviewManifest(quality, root) {
+  const bound = realTargetHash(quality, root);
+  if (!bound) return null;
+  let result;
+  try { result = verifyFile(bound.target, root, { mode: 'release', requireEvidence: true }); } catch { return null; }
+  if (!result || result.valid !== true || typeof result.manifest !== 'string') return null;
+  let manifest;
+  try { manifest = JSON.parse(fs.readFileSync(path.join(root, result.manifest), 'utf8')); } catch { return null; }
+  const status = manifest.review_status || manifest.status || manifest.visual_status;
+  if (status !== 'RELEASED_PENDING_REVIEW') return null;
+  if (typeof manifest.pending_review_reason !== 'string' || !manifest.pending_review_reason.trim()) return null;
+  return bound;
+}
+
+function isDeclaredPendingReviewRelease(quality, review, repairRound, root = PROJECT_ROOT) {
+  if (!quality || quality.status !== 'released_pending_review') return false;
+  if (repairRound < 1) return false;
+  if (review.status !== 'user_acceptance_required') return false;
+  return verifiedPendingReviewManifest(quality, root) !== null;
+}
+
 function evaluateQuality({ issues = [], repairRound = 0 } = {}) {
   const required = ['level', 'check', 'category', 'evidence', 'impact', 'repairer', 'recheck'];
   for (const issue of issues) {
@@ -316,9 +349,10 @@ function runStages(input = {}, handlers = {}, options = {}) {
   const state = { task: plan.task, theme: plan.theme, quality: plan.quality, delivery: plan.delivery, artifacts: { ...(input.artifacts || {}) }, stages: [] };
   for (const stage of plan.stages) {
     if (stage === 'infocard-publish') {
-      const accepted = isDeclaredQualityAccepted(input.quality, state.quality, input.repairRound || 0, options.root || PROJECT_ROOT);
+      const accepted = isDeclaredQualityAccepted(input.quality, state.quality, input.repairRound || 0, options.root || PROJECT_ROOT)
+        || isDeclaredPendingReviewRelease(input.quality, state.quality, input.repairRound || 0, options.root || PROJECT_ROOT);
       if (!accepted || !state.artifacts.acceptedArtifact || input.visualReviewCompleted !== true) {
-        return { ...state, status: 'blocked', stopped_at: stage, error: 'publish requires passed quality or a complete explicit user acceptance, acceptedArtifact and completed visual review' };
+        return { ...state, status: 'blocked', stopped_at: stage, error: 'publish requires passed quality, a complete explicit user acceptance, or a validated RELEASED_PENDING_REVIEW record, plus acceptedArtifact and completed visual review' };
       }
     }
     const result = typeof handlers[stage] === 'function' ? handlers[stage](state) : { status: 'blocked', summary: `${stage} handler unavailable`, artifacts: {}, issues: [{ code: 'STAGE_HANDLER_UNAVAILABLE', stage }], next: null };
@@ -336,4 +370,4 @@ function runStages(input = {}, handlers = {}, options = {}) {
   return { ...state, status: 'completed' };
 }
 
-module.exports = { buildRunPlan, evaluateQuality, loadArchitecture, validateArchitecture, runStages, resolveLegacyRoute };
+module.exports = { buildRunPlan, evaluateQuality, loadArchitecture, validateArchitecture, runStages, resolveLegacyRoute, isDeclaredPendingReviewRelease };

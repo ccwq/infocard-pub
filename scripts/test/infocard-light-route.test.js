@@ -35,12 +35,13 @@ test('hard stops and terminal states are closed enumerations', () => {
   /**
    * Given：light route 可能在创作、视觉、静态门禁或发布阶段超时。
    * When：读取 hard-stop contract。
-   * Then：20 分钟必须 terminate，终态只包含四种可诊断结果。
-   * 防回归：超时后不能无限进入修工具或等待循环。
+   * Then：20 分钟必须 terminate，终态只包含五种可诊断结果
+   *       （PUBLISHED_VERIFIED / RELEASED_PENDING_REVIEW / PAGES_PENDING / PUSH_FAILED / BLOCKED_AT_LOCAL_GATE）。
+   * 防回归：超时后不能无限进入修工具或等待循环；待审发布不得混入验收完成终态。
    */
   assert.equal(HARD_STOPS.at(-1).elapsed_ms, 1200000);
   assert.equal(HARD_STOPS.at(-1).action, 'terminate');
-  assert.deepEqual(TERMINAL_STATES, ['PUBLISHED_VERIFIED', 'PAGES_PENDING', 'PUSH_FAILED', 'BLOCKED_AT_LOCAL_GATE']);
+  assert.deepEqual(TERMINAL_STATES, ['PUBLISHED_VERIFIED', 'RELEASED_PENDING_REVIEW', 'PAGES_PENDING', 'PUSH_FAILED', 'BLOCKED_AT_LOCAL_GATE']);
 });
 
 test('SLA rejects negative, unknown, and over-budget stages', () => {

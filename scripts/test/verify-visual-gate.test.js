@@ -608,3 +608,107 @@ test('historical mode never authorizes and states so in help and output', () => 
   assert.equal(historical.output.release_authorized, false);
   assert.match(historical.output.notice, /never authorizes/);
 });
+
+// ---- RELEASED_PENDING_REVIEW（已发布待人工审查）：预算耗尽后的有条件放行，不是视觉通过 ----
+
+const { stableDefectId } = require('../lib/visual-exception-policy');
+
+const infraAttempt = (name, errorCategory, extra = {}) => ({ name, type: 'infrastructure_failure', outcome: 'failed', evidence_gap: true, error_category: errorCategory, ...extra });
+
+function pendingReviewFixture({ attempts, rounds = [], extra = {}, mutate } = {}) {
+  const f = makeFixture({
+    status: 'RELEASED_PENDING_REVIEW',
+    attempts: attempts || [infraAttempt('capture-1', 'capture_timeout'), infraAttempt('review-1', 'vision_503')],
+    rounds,
+  });
+  const manifest = JSON.parse(fs.readFileSync(f.manifestPath));
+  manifest.pending_review_reason = 'visual tool exhausted after the initial check plus two evidence-backed retries';
+  Object.assign(manifest, extra);
+  if (mutate) mutate(manifest);
+  fs.writeFileSync(f.manifestPath, JSON.stringify(manifest));
+  return f;
+}
+
+test('RELEASED_PENDING_REVIEW tool-exhausted route authorizes a labeled pending-review release', () => {
+  const f = pendingReviewFixture();
+  const result = main([f.htmlRel], f.root);
+  assert.equal(result.code, 0, JSON.stringify(result.output));
+  assert.equal(result.output.release_authorized, true);
+  assert.equal(result.output.release_disposition, 'RELEASED_PENDING_REVIEW');
+  assert.equal(result.output.results[0].disposition, 'RELEASED_PENDING_REVIEW');
+});
+
+test('RELEASED_PENDING_REVIEW defect route requires a real repair round and listed confirmed defects', () => {
+  const f = makeFixture({
+    status: 'RELEASED_PENDING_REVIEW',
+    attempts: [attempt('initial-review'), attempt('re-review')],
+    rounds: [],
+  });
+  const dir = path.join(f.root, '.visual-evidence/sample');
+  const png = makePng();
+  fs.writeFileSync(path.join(dir, 'final.png'), png);
+  const defect = { id: stableDefectId('critical', 'mobile grid stays multi-column'), severity: 'critical', description: 'mobile grid stays multi-column', impact: 'layout unusable on phones' };
+  const manifest = JSON.parse(fs.readFileSync(f.manifestPath));
+  manifest.pending_review_reason = 'confirmed critical defect unresolved after the allowed repair budget';
+  manifest.repair_rounds = [round(f, 1)];
+  manifest.final_review = { critical: 1, major: 0, screenshot_path: 'final.png', screenshot_sha256: sha256Buf(png), html_sha256: f.currentHash, defects: [defect] };
+  fs.writeFileSync(f.manifestPath, JSON.stringify(manifest));
+  const result = main([f.htmlRel], f.root);
+  assert.equal(result.code, 0, JSON.stringify(result.output));
+  assert.equal(result.output.release_disposition, 'RELEASED_PENDING_REVIEW');
+});
+
+test('RELEASED_PENDING_REVIEW defect route with a clean final review is rejected', () => {
+  // 0/0 复审是视觉通过，不是待审发布；不得用 RELEASED_PENDING_REVIEW 伪装通过路径。
+  const f = pendingReviewFixture({
+    attempts: [attempt('initial-review'), attempt('re-review')],
+    extra: { final_review: { critical: 0, major: 0, screenshot_path: 'final.png' } },
+  });
+  const manifest = JSON.parse(fs.readFileSync(f.manifestPath));
+  manifest.repair_rounds = [round(f, 1)];
+  fs.writeFileSync(f.manifestPath, JSON.stringify(manifest));
+  const result = main([f.htmlRel], f.root);
+  assert.equal(result.code, 1);
+  assert.ok(result.output.results[0].errors.some((e) => e.field === 'manifest.review_status'));
+});
+
+test('RELEASED_PENDING_REVIEW rejects fewer than two failure attempts', () => {
+  const f = pendingReviewFixture({ attempts: [infraAttempt('capture-1', 'capture_timeout')] });
+  const result = main([f.htmlRel], f.root);
+  assert.equal(result.code, 1);
+  assert.equal(result.output.release_disposition, 'BLOCKED');
+});
+
+test('RELEASED_PENDING_REVIEW rejects fabricated evidence in infrastructure attempts', () => {
+  const f = pendingReviewFixture({
+    mutate: (m) => { m.visual_failure_attempts[0].screenshot_path = 'fabricated.png'; },
+  });
+  assert.equal(main([f.htmlRel], f.root).code, 1);
+});
+
+test('RELEASED_PENDING_REVIEW requires an honest pending_review_reason and forbids visual-pass claims', () => {
+  const a = pendingReviewFixture({ mutate: (m) => { delete m.pending_review_reason; } });
+  assert.equal(main([a.htmlRel], a.root).code, 1);
+  const b = pendingReviewFixture({ mutate: (m) => { m.pending_review_reason = '  '; } });
+  assert.equal(main([b.htmlRel], b.root).code, 1);
+  const c = pendingReviewFixture({ mutate: (m) => { m.visual_pass = true; } });
+  const result = main([c.htmlRel], c.root);
+  assert.equal(result.code, 1);
+  assert.ok(result.output.results[0].errors.some((e) => e.field === 'manifest.visual_pass'));
+});
+
+test('RELEASED_PENDING_REVIEW stays bound to the current HTML hash', () => {
+  const f = pendingReviewFixture();
+  fs.writeFileSync(f.htmlPath, '<!doctype html><html><body>sample changed</body></html>');
+  const result = main([f.htmlRel], f.root);
+  assert.equal(result.code, 1);
+  assert.equal(result.output.release_authorized, false);
+});
+
+test('VISUAL_PASSED releases keep the RELEASED_VERIFIED disposition', () => {
+  const f = makeFixture();
+  const result = main([f.htmlRel], f.root);
+  assert.equal(result.code, 0);
+  assert.equal(result.output.release_disposition, 'RELEASED_VERIFIED');
+  assert.equal(result.output.results[0].disposition, 'RELEASED_VERIFIED');
+});
