@@ -9,6 +9,7 @@ const WORK_TYPES = new Set(['execution', 'deployment_wait', 'repair']);
 const BUDGET_STATUSES = new Set(['within', 'over', 'not_applicable']);
 const TERMINAL_STATES = Object.freeze([
   'PUBLISHED_VERIFIED',
+  'RELEASED_PENDING_REVIEW',
   'PAGES_PENDING',
   'PUSH_FAILED',
   'BLOCKED_AT_LOCAL_GATE',

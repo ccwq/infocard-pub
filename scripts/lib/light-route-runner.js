@@ -44,7 +44,7 @@ async function runLightRoute({ runId, stages, monotonicClock = performance, wall
     const ended = monoNow();
     const duration = Math.max(0, Math.round(ended - started));
     const stageWallStart = wallStart + Math.round(started - start);
-    emit({ schema_version: 2, run_id: runId, stage: stage.stage, parent_stage: stage.parentStage || null, timer_mode: stage.timerMode || 'serial', work_type: stage.workType || 'execution', started_at: iso(stageWallStart), ended_at: iso(stageWallStart + duration), duration_ms: duration, budget_ms: stage.budgetMs || 0, budget_status: duration <= (stage.budgetMs || 0) ? 'within' : 'over', retry_count: result && result.retryCount || 0, rework_count: result && result.reworkCount || 0, result: result && result.result || 'completed' });
+    emit({ schema_version: 2, run_id: runId, stage: stage.stage, parent_stage: stage.parentStage || null, timer_mode: stage.timerMode || 'serial', work_type: stage.workType || 'execution', started_at: iso(stageWallStart), ended_at: iso(stageWallStart + duration), duration_ms: duration, budget_ms: stage.budgetMs || 0, budget_status: duration <= (stage.budgetMs || 0) ? 'within' : 'over', retry_count: result && result.retryCount || 0, rework_count: result && result.reworkCount || 0, result: result && result.result || 'completed', ...(result && result.terminalState ? { terminal_state: result.terminalState } : {}) });
     if (result && result.terminalState) { if (!TERMINAL_STATES.includes(result.terminalState)) throw new Error(`invalid terminal state: ${result.terminalState}`); terminalState = result.terminalState; break; }
     if (monoNow() - start >= LIGHT_ROUTE_LIMIT_MS) { hardStop = HARD_STOPS.at(-1); terminalState = terminalState || 'BLOCKED_AT_LOCAL_GATE'; break; }
   }

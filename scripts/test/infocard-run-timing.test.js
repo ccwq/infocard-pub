@@ -171,6 +171,7 @@ test('reports hard-stop warning and only suggests an allowed terminal state', ()
   assert.equal(summary.hard_stop.suggested_terminal_state, 'PUSH_FAILED');
   assert.deepEqual(summary.hard_stop.allowed_terminal_states, [
     'PUBLISHED_VERIFIED',
+    'RELEASED_PENDING_REVIEW',
     'PAGES_PENDING',
     'PUSH_FAILED',
     'BLOCKED_AT_LOCAL_GATE',

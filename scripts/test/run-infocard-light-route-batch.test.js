@@ -7,7 +7,26 @@ const path = require('node:path');
 const test = require('node:test');
 
 const { main } = require('../run-infocard-light-route');
+const { parseGateDisposition } = require('../run-infocard-light-route');
 const { loadBatchState } = require('../lib/infocard-batch-state');
+
+test('待审处置只认视觉门禁输出，release 阶段的 push 输出不算验收证据', () => {
+  /**
+   * Given：视觉门禁命令输出 RELEASED_PENDING_REVIEW；release 阶段命令输出的是 push 文本。
+   * When：解析发布处置。
+   * Then：只有门禁命令的 JSON 决定处置；门禁输出被 npm 横幅包裹时也能正确截取；
+   *       非门禁命令一律不产出处置。
+   * 防回归：待审发布不得被静默记成验收完成，也不得由 push 输出臆造处置。
+   */
+  const gateCommand = ['npm', ['run', 'verify:visual-gate', '--', 'docs/x.html']];
+  const gate = { stdout: JSON.stringify({ mode: 'release', release_authorized: true, release_disposition: 'RELEASED_PENDING_REVIEW', valid: true }) };
+  assert.equal(parseGateDisposition(gateCommand, gate), 'RELEASED_PENDING_REVIEW');
+  const withBanner = { stdout: `> infocard-pub@1.0.0 verify:visual-gate\n> node scripts/verify-visual-gate.js docs/x.html\n${JSON.stringify({ release_disposition: 'RELEASED_PENDING_REVIEW' })}\n` };
+  assert.equal(parseGateDisposition(gateCommand, withBanner), 'RELEASED_PENDING_REVIEW');
+  assert.equal(parseGateDisposition(['git', ['push', 'origin', 'main']], { stdout: 'To github.com\n   5883c412..00b929f6  main -> main' }), null);
+  assert.equal(parseGateDisposition(gateCommand, { stdout: 'not json' }), null);
+  assert.equal(parseGateDisposition(gateCommand, { stdout: JSON.stringify({ release_disposition: 'RELEASED_VERIFIED' }) }), 'RELEASED_VERIFIED');
+});
 
 function write(file, content) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -21,7 +40,7 @@ function fixture() {
     scripts: {
       build: 'node -e "process.exit(0)"',
       verify: 'node -e "process.exit(0)"',
-      'verify:visual-gate': 'node -e "process.exit(0)"',
+      'verify:visual-gate': 'node scripts/verify-visual-gate.js',
     },
   }, null, 2));
   write(path.join(root, 'theme/darkblue.html'), '<html></html>');
@@ -30,7 +49,9 @@ function fixture() {
   } }, null, 2));
   write(path.join(root, 'scripts/verify-taxonomy.js'), '#!/usr/bin/env node\nprocess.exit(0)\n');
   write(path.join(root, 'scripts/check-info-leak.js'), '#!/usr/bin/env node\nprocess.exit(0)\n');
-  write(path.join(root, 'scripts/verify-visual-gate.js'), '#!/usr/bin/env node\nprocess.exit(0)\n');
+  write(path.join(root, 'scripts/verify-visual-gate.js'), `#!/usr/bin/env node
+process.stdout.write(JSON.stringify({ mode: 'release', release_authorized: true, release_disposition: 'RELEASED_VERIFIED', valid: true }));
+`);
   write(path.join(root, 'scripts/post-publish-verify.js'), '#!/usr/bin/env node\nprocess.exit(0)\n');
   const runId = 'run-1';
   const slug = 'demo';
@@ -108,4 +129,21 @@ test('run route updates batch-state through publish completion', async () => {
   assert.equal(state.shared.verify, 'passed');
   assert.equal(state.shared.commit, 'passed');
   assert.equal(state.shared.push, 'passed');
+});
+
+test('门禁给出待审处置时，light route 终态不得记成验收完成', async () => {
+  /**
+   * Given：视觉门禁输出 release_disposition=RELEASED_PENDING_REVIEW。
+   * When：跑完 light route。
+   * Then：终态是 RELEASED_PENDING_REVIEW，批次卡片状态也是待审，不是 PUBLIC_VERIFIED。
+   * 防回归：待审发布被静默记成验收完成，会让复核者误以为视觉已通过。
+   */
+  const f = fixture();
+  write(path.join(f.root, 'scripts/verify-visual-gate.js'), `#!/usr/bin/env node
+process.stdout.write(JSON.stringify({ mode: 'release', release_authorized: true, release_disposition: 'RELEASED_PENDING_REVIEW', valid: true }));
+`);
+  const result = await main(['--config', f.configPath], f.root);
+  assert.equal(result.terminalState, 'RELEASED_PENDING_REVIEW', JSON.stringify(result));
+  const state = loadBatchState(f.batchStatePath);
+  assert.equal(state.cards[f.slug].state, 'RELEASED_PENDING_REVIEW');
 });
