@@ -13,7 +13,7 @@ date: "2026-08-26"
 
 It complements `infocard-publish-sop` (which defines the gate) by capturing the **defect recipes** the gate catches.
 
-This gate consumes the current revision's screenshots, DOM/geometry and theme evidence, then returns `VISUAL_PASSED`, `VISUAL_BLOCKED`, or `VISUAL_PENDING`. It does not own promotion, preview-server troubleshooting, research, or CSS design time; those remain separately timed stages.
+This gate consumes the current revision's screenshots, DOM/geometry and theme evidence, then returns `VISUAL_PASSED`, `VISUAL_BLOCKED`, or `VISUAL_PENDING`. It also mechanically validates the publisher-declared `RELEASED_PENDING_REVIEW` release disposition (已发布待人工审查) after the visual budget is exhausted — that disposition is never a visual pass. It does not own promotion, preview-server troubleshooting, research, or CSS design time; those remain separately timed stages.
 
 ## When to load
 
@@ -31,7 +31,7 @@ This gate consumes the current revision's screenshots, DOM/geometry and theme ev
 - Patch to fix mobile overflow → re-run gate.
 - Content string change that adds tables, links, or images → re-run gate.
 - After gate re-runs, the new defect list must again show `0 critical / 0 major` before commit/push.
-- The infrastructure-timeout fallback does not carry over from a previous successful run — it only applies when the current run's vision tool itself exhausts its retry budget. Retry exhaustion keeps `VISUAL_PENDING` and blocks release; the legacy `PUBLISHED_PENDING_VISUAL` state exists only for reading historical records and is not a new release route.
+- The infrastructure-timeout fallback does not carry over from a previous successful run — it only applies when the current run's vision tool itself exhausts its retry budget. Retry exhaustion keeps the visual status `VISUAL_PENDING`; a release after budget exhaustion may then proceed only as the explicitly labeled `RELEASED_PENDING_REVIEW` disposition (mechanically validated by `verify-visual-gate.js`, never a visual pass). The legacy `PUBLISHED_PENDING_VISUAL` state exists only for reading historical records and is not a new release route.
 
 **Anti-pattern to avoid**: main thread treats "small" follow-up patches (terminology enrichment, link correction, copy fixes) as below-the-gate because the first review already passed. The first review covered the version it reviewed; it does not cover the patched version.
 
@@ -47,7 +47,7 @@ For a batch of two or more cards, visual review must record the selected theme a
 
 The following are mechanical preconditions only, never visual PASS evidence: build success, HTTP 200, DOM/accessibility snapshots, CSS/class presence, and `scrollWidth == clientWidth`.
 
-Before the first push of every card, require a current rendered screenshot manifest with four raw captures: desktop/mobile `hero` and the planner-selected `complex` region. Package the two regions for each viewport as one labeled contact sheet, retaining independent panel dispositions. Geometry/DOM checks remain mandatory; footer/sticky evidence is conditional. Any critical or major panel defect blocks push. If capture or analysis infrastructure fails after differentiated retries, keep `VISUAL_PENDING`; persistent infrastructure failure blocks release instead of auto-continuing (see the failure and acceptance policy below).
+Before the first push of every card, require a current rendered screenshot manifest with four raw captures: desktop/mobile `hero` and the planner-selected `complex` region. Package the two regions for each viewport as one labeled contact sheet, retaining independent panel dispositions. Geometry/DOM checks remain mandatory; footer/sticky evidence is conditional. Any critical or major panel defect blocks push. If capture or analysis infrastructure fails after differentiated retries, keep `VISUAL_PENDING`; persistent infrastructure failure never becomes a visual pass or a silent continue — the release can then proceed only as the explicit `RELEASED_PENDING_REVIEW` disposition (see the failure and acceptance policy below).
 
 Before capture, inventory existing evidence. Reuse a region only when the target HTML hash, local or public URL, measured viewport, required region, geometry and traceable review satisfy the current gate. Preserve captures and review records; fill missing manifest fields or capture and review only missing evidence. A missing manifest alone does not invalidate otherwise qualifying evidence. Never reuse local evidence as public review.
 
@@ -70,7 +70,7 @@ Any HTML/CSS/structure/content change invalidates all prior visual evidence. Re-
 5. If vision infrastructure fails, retry twice after the initial call with a different strategy each time: split the image/region, reduce size, recapture the affected region, or switch to an actually available visual entrypoint. Do not spend retries merely rephrasing the same prompt. From the second failure, record input, strategy, error category, and outcome in run-local evidence.
 6. If critical/major defects remain, perform one real repair round with fresh evidence, then re-review from step 1. If critical/major still remain after that re-review, stop local repair iteration and enter the user preview and acceptance flow below.
 7. After any repair, repeat from step 1. Zero critical/major is a visual pass; a still-failing review can only proceed through explicit user acceptance, never as a visual pass.
-8. After three infrastructure-only failures, static checks may be reported as passed but visual status is `VISUAL_PENDING`, never visual pass; the release stays blocked and must not proceed as `PUBLISHED_PENDING_VISUAL` or any other published state.
+8. After three infrastructure-only failures, static checks may be reported as passed but visual status is `VISUAL_PENDING`, never visual pass; the release stays a non-pass state and must not proceed as `PUBLISHED_PENDING_VISUAL` or any visual-pass state. A release after budget exhaustion may proceed only as the explicit `RELEASED_PENDING_REVIEW` disposition (已发布待人工审查).
 9. After any HTML edit that touches structure (new section, new table row, new timeline block, new grid component, content enrichment patch), repeat from step 1. The first review is invalidated by the edit, regardless of how "small" the change feels.
 
 ## Recurring defects (darkblue / hardblue templates)
@@ -150,7 +150,7 @@ A tool timeout is infrastructure evidence, not a visual pass and not a visual fa
 - Don't trust `HTTP 200` as completion evidence.
 - Don't skip the mobile screenshots because desktop looks fine.
 - Don't bundle worktree cleanup into the publish pipeline — it's a separate destructive action.
-- Don't substitute the timeout fallback for skipping review on a happy-path release — `VISUAL_PENDING` on retry exhaustion is a blocked state, not a release route; the legacy `PUBLISHED_PENDING_VISUAL` record state only describes past releases and never authorizes a new one.
+- Don't substitute the timeout fallback for skipping review on a happy-path release — `VISUAL_PENDING` on retry exhaustion is a non-pass state, not a visual pass or a silent continue; the release may proceed only as the explicitly labeled `RELEASED_PENDING_REVIEW` disposition (已发布待人工审查, listing known defects and evidence gaps). The legacy `PUBLISHED_PENDING_VISUAL` record state only describes past releases and never authorizes a new one.
 - Don't commit + push a follow-up patch without re-running the gate. The first pass covered the first version; the patch invalidates that pass.
 - Don't claim "small change, no need to re-screenshot" — the user has corrected this exact anti-pattern (visual review must precede every commit, including follow-up enrichment patches).
 
@@ -158,9 +158,10 @@ A tool timeout is infrastructure evidence, not a visual pass and not a visual fa
 
 长期默认，覆盖当前未完成卡与后续信息卡。
 
-- 工具失败：首次调用加两次差异化重试，共最多三次。按每张卡、每个检查项计数；换工具、会话、截图尺寸或策略不清零。记录每次实际错误、策略与证据缺口；重试预算耗尽仍失败时，视觉状态保持 `VISUAL_PENDING` 并**阻止发布**——报告阻塞，不得直接继续发布，也不得编造视觉结果。
+- 工具失败：首次调用加两次差异化重试，共最多三次（即首次检查后最多再做两轮有新证据的恢复或针对性修复）。按每张卡、每个检查项计数；换工具、会话、截图尺寸或策略不清零。记录每次实际错误、策略与证据缺口；重试预算耗尽仍失败时，视觉状态保持 `VISUAL_PENDING`，永远不是视觉通过。此时发布只能以 `RELEASED_PENDING_REVIEW`（已发布待人工审查）处置进行，由 `verify-visual-gate.js` 机械校验，交付结果必须标注待审并如实列出证据缺口；不得编造视觉结果，也不得标成视觉通过或验收完成。敏感信息泄露、已知事实或功能错误、内容缺失、构建或推送失败仍无条件阻止发布；桌面安全门禁拒绝时不绕过、不重复强试。
 - 布局缺陷：首次审查发现 Critical/Major 后，修复一次并复审（一轮真实修复，HTML 变更后按当前版本重新取证）。零 Critical/Major 即视觉通过；Minor 记录在案，不单独触发修复。桌面通过而移动失败时，只重审失败项。
 - 复审仍有 Critical/Major 时，停止本地修复迭代，向用户提供 TS 与 WG 预览。放行必须由用户明确接受，且接受时绑定当前 HTML hash 与已确认缺陷清单；最终状态是"用户接受"，绝不是视觉 PASS。旧"多轮修复后自动放行"规则废除。
+- 发布待审处置：`RELEASED_PENDING_REVIEW` 由 `verify-visual-gate.js` 机械校验——`visual_failure_attempts` 恰好两条（首次检查 + 最多两轮有新证据的恢复/修复），工具耗尽路线全部为 `infrastructure_failure` 且不得伪造截图或复审；缺陷路线必须至少一轮真实修复且 `final_review` 仍记录已确认 Critical/Major（逐条稳定 ID 清单）；必须写 `pending_review_reason`。交付终态区分 `RELEASED_PENDING_REVIEW`（已发布待审）与 `RELEASED_VERIFIED`（已发布且验收完成）。
 - 发布后关闭本次为验收开启的 TS/WG 预览；公网复核（公网 URL 重新截图复核）保留，不受用户接受影响。
 - 修复后审查发生工具错误时走独立工具预算，不编造视觉结果；保存此前已确认缺陷。
 - 合格证据复用保留：满足当前 gate 的既有证据按上文证据复用规则复用，不因本节规则改版而重复取证。
