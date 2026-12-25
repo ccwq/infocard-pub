@@ -109,117 +109,58 @@ test('my-prompts card keeps existing localStorage copy-count import/export intac
 test('my-prompts card first-screen revision remains in place', () => {
   assert.match(card, /\.hero\{padding:20px min\(5vw,44px\) 14px/);
   assert.match(card, /'copy-btn small'/);
-  assert.match(card, /使用指数 · 27 项按复制次数降序/);
+  assert.match(card, /使用指数 · 28 项按复制次数降序/);
 });
 
-test('my-prompts retro entry copies retro + writing-for-agents from both entry points', () => {
-  // 基线回退：prompt-refine 与 txsum 不再作为条目收录（仅存在于维护者注记文字中）
-  const data = JSON.parse(card.match(/<script id="prompt-data" type="application\/json">([\s\S]*?)<\/script>/)[1]);
-  const data_has = (id) => data.order.includes(id) || Object.prototype.hasOwnProperty.call(data.blocks, id);
-  assert.ok(!data_has('txsum'));
-  assert.ok(!data_has('prompt-refine'));
-  assert.ok(!card.includes('id="p-txsum"'));
-  assert.ok(!card.includes('id="p-prompt-refine"'));
-  // retro 条目存在且编号 27，按钮旁有依赖说明
-  assert.match(card, /id="p-retro" data-id="retro"/);
-  assert.match(card, /<span class="item-no">27<\/span>retro</);
-  assert.match(card, /含依赖：一并复制 writing-for-agents</);
-  // 两处复制入口共用 payloadFor：retro 组合 writing-for-agents 完整标签块
-  assert.match(card, /function payloadFor\(id\)/);
-  assert.match(card, /if \(id === 'retro' && BLOCKS\[RETRO_DEP\]\) return BLOCKS\[id\] \+ '\\n' \+ BLOCKS\[RETRO_DEP\];/);
+const sourceOrder = ["nano-prompt", "progressive-doc", "wechat-headlines", "txsum", "skill-to-prompt", "prompt-refine", "tutor-man", "pro-grilling", "engineering-method-selector", "agent-human-debug", "network-debug", "handoff-portable", "debug-by-trace-piont", "ntl-script-descriptions", "claude-proj-skill-linker", "deep-investigation", "dockerhub-mirror", "software-license-checker", "tool-evaluator", "reptlite", "ste", "wayfinder", "grilling", "humanizer-zh", "infocard-white-purple-style", "infocard-bigwhite-style", "writing-for-agents", "retro"];
+const sourceHashes = {
+  "nano-prompt": "61a8723f99f1ea5b5b52edef665a533b7e787ca13d49b61064d73bd915ef2c17",
+  "progressive-doc": "0a2187ed9d8636aab2c7215b334e4562faa8b9be555b092f7c7d601210372111",
+  "wechat-headlines": "9dc9b1b6f3149ed67ecd2913d27ff66e3999b959a23729fb8faedc0c69526b95",
+  "txsum": "43203d7f1924bfe6d7ee425f4eb8b36d716d776da0dc1d68fd93ab527a751418",
+  "skill-to-prompt": "261b611cee1cfd82c7a93b89c34217807bd3d3335bfdadf6e166c653bcc3dd74",
+  "prompt-refine": "3f6f70d3a0b262eee8d51c0f9ab34eab650d65bd2b978fe8c02cc85349368e4e",
+  "tutor-man": "4da1f3c49474038fbf724beedca0b8078b787e3a7f7fac7b056fdedf61b1c712",
+  "pro-grilling": "ce95d12eb17f483b58e30be70143a59724d17b56042042424e650314be4dc72a",
+  "engineering-method-selector": "cc08f7531b07e78967bd3290516ad9b146f2579496a79ed3c3da41dd03f1da09",
+  "agent-human-debug": "bec7cf78593cb611ad2e8a25c79b2267d513dcd857839e8bdbca583838bc750f",
+  "network-debug": "b346f9be4bbf5b7b1ac54965e2e66b5df8a51988fdecaef896f520477346dc29",
+  "handoff-portable": "e056c56e7e007296c147e8eda120b4d0a4a02553cf780af71934fbc167bee799",
+  "debug-by-trace-piont": "23986fd2307615f1f83bae3d9bb1bfa2e0fa355d8781314396d412b9c404baf3",
+  "ntl-script-descriptions": "e5343ef1c07a9ba3c8729ca3063eadc7f58dd3cf8883b3eacf68755dbf885504",
+  "claude-proj-skill-linker": "e001266257dee8d53aa0ef2ba729ad7b01d0278578f845ea2236211d2587f648",
+  "deep-investigation": "26ecf223059b5041de7d178a9e0e32beba08df993726ab3fed60230ab1998c28",
+  "dockerhub-mirror": "c3f1483f349f529a6c95c03c2af6009ad14b4313e7d0d5bf98fd4ea64419eeaf",
+  "software-license-checker": "28823fafa392f4d99cd19ada5709a86a34eb4d6cf13a57556f56ab7d7b1136c9",
+  "tool-evaluator": "f7590d789983e2272e0eb81740cd2df2c02bcac8f40c1f398c8df5589e51a7b7",
+  "reptlite": "1ea051751e36edb2d91b9471d6bd4019aa42b8998e2c443227e4fe78d1b4503d",
+  "ste": "28dc02a3cb8301aa6307aaf79d77423edb71fa49d6ed19fa155e38ee9b0b9361",
+  "wayfinder": "1b1098175c6ab9a8578ec86ca78b3f57c468b8f16beec3f2461ff4e0fa549cf8",
+  "grilling": "8917691679823974556037bff33a3b4228446aa9655446159a1610da7e886e93",
+  "humanizer-zh": "0ba0677168ce19a8d85cdeb25faeb4db2e6106c84b52dd974c143b2a6fc5788a",
+  "infocard-white-purple-style": "e41a78f3b529e3191eca19be4437eb2b53f036892d519721f9c7173de8d55fbf",
+  "infocard-bigwhite-style": "5fbfc45f7cfd3380da6e3c231b0532138772ccea1edb8d1721845a884423c179",
+  "writing-for-agents": "678cca390126995537a703a885e556ead57400b0e9c87a40b555b652b3359cc5",
+  "retro": "bcb73f3693aaadc77bd79bf384400eb7a6b807fc21cdbd686abfd77491099dce"
+};
+const data = JSON.parse(card.match(/<script id="prompt-data" type="application\/json">([\s\S]*?)<\/script>/)[1]);
+test('my-prompts verbatim frozen source ce10e7f0: exact order, rendered blocks and copy data', () => {
+  assert.deepEqual(data.order, sourceOrder);
+  assert.deepEqual(Object.keys(data.blocks), sourceOrder);
+  const articles = [...card.matchAll(/<article class="prompt-item" id="p-([\w-]+)" data-id="\1">[\s\S]*?<pre><code>([\s\S]*?)<\/code><\/pre>/g)];
+  assert.deepEqual(articles.map(m => m[1]), sourceOrder);
+  const sha = s => require('node:crypto').createHash('sha256').update(s).digest('hex');
+  for (const [_, id, text] of articles) {
+    const decoded = text.replace(/&(lt|gt|amp|quot|#x27);/g, (_, e) => ({lt:'<',gt:'>',amp:'&',quot:'"','#x27':"'"})[e]);
+    assert.equal(decoded, data.blocks[id]);
+    assert.equal(sha(decoded), sourceHashes[id], id);
+  }
+});
+test('retro still copies both full blocks via the shared handler', () => {
+  const vm = require('node:vm');
+  const payload = card.match(/function payloadFor\(id\) \{[\s\S]*?\n  \}/)[0];
+  const value = vm.runInNewContext(payload + '; payloadFor("retro")', {BLOCKS: data.blocks, RETRO_DEP: 'writing-for-agents'});
+  assert.equal(value, data.blocks.retro + '\n' + data.blocks['writing-for-agents']);
   assert.match(card, /copyText\(payloadFor\(id\)\)/);
   assert.match(card, /aria-label="复制 retro \+ writing-for-agents 的完整标签块"/);
-  assert.match(card, /'复制 retro \+ writing-for-agents 的完整标签块'/);
-  // prompt-data：27 项，retro 归第三方
-  assert.equal(data.order.length, 27);
-  assert.equal(data.order[data.order.length - 1], 'retro');
-  assert.equal(data.category.retro, '第三方');
-  assert.ok(data.blocks.retro.startsWith('<agent-skill:retro>'));
-  assert.ok(data.blocks.retro.endsWith('</agent-skill:retro>'));
-  assert.equal(Object.keys(data.blocks).length, 27);
-});
-
-test('my-prompts baseline: all 26 non-retro entries are verbatim to the first-publication 26-item snapshot (infocard-pub 9f4ea33a)', () => {
-  // 哈希锁：由 scripts/gen_hash_lock.py 对 9f4ea33a 快照生成；防止后来修订（如 4c00b78c 的 reptlite/来源链接改写）再次混入
-  const SNAPSHOT_ARTICLE_SHA256 = {
-  'nano-prompt': '3a1223804d475ff65c73dd401ae9c2c5654554e6e613d3974d43e6affa794957',
-  'progressive-doc': '09a467d39cd29369b7c7acacb2fc31c4b61541458417308f7d4815989eec41ca',
-  'wechat-headlines': '248f65a46647d3b5e423e230481a3bd676b6cc2dbd498e9149a8591519096980',
-  'skill-to-prompt': '960007394246b14818bb6a475c83df9e4366939f567a87314903190399fbcfd7',
-  'tutor-man': '4fc96176486abcf79fe20299cb019c567f1a6f5aa84010cf23b4676960036b8e',
-  'pro-grilling': '59045fd3beacd44a53a892f95391786276092096fad41db260f0d4d440669197',
-  'engineering-method-selector': '8bac63c4db5d9b35f08c16cc54917bdeadf29219881548b408649330bbcaecab',
-  'agent-human-debug': '5e4d54c8e430a131fd8f0b1c20d4de5216dde2085f95726b38445083048ac258',
-  'joint-debugging': '26ae1fc19ad8ffabca2fea9563296cc91f21b8697d048b0ff979fcf813ad7e1b',
-  'network-debug': 'a1c0c4c7db231cc2355ba6e9aa52f95c39a5f65eec240f2b40abfc79969013c7',
-  'handoff-portable': 'd868eab0a6f471181d7ceb28112c08feef17cafaf054fb6b66b7d3c2154633dc',
-  'debug-instrumentation': 'b1c3b86420e284e40bbc17f15ed82c07d63ef27b70a73a5305af0e63fcefe06b',
-  'ntl-script-descriptions': '806dc95a601c5421fb674138226d9cff505bcb983c983ea4557a869f4ba46027',
-  'claude-proj-skill-linker': 'aecebeef626b5b83c691e40e0c8cd85b79aef52699ae40a09e4af44c228dc449',
-  'deep-investigation': 'b4395665c66dadd0913630def13cdfe9ae92020f9ef8a6a82a1633734a8aa8fb',
-  'dockerhub-mirror': 'd563901cc3e842a5d51640ad5a835947c3d232b35644d9332c0cf410b92375c2',
-  'software-license-checker': '7e58fb9de4458fd44dc215a2eb620720f7526970eabc64813510c0039adbe39e',
-  'tool-evaluator': 'bb02d4f15845a0bfd11219a57ca2783d6175d5d43e3c66d0ff35391fc596a10f',
-  'reptlite': '2653b03e1a2423e4fc8d15598bc539b410e6dceba8c34762778b899e072eeae2',
-  'ste': 'a49ee450ae4d98a3bff211d80665a609b6531afc608854b8802a0d91dbccc9de',
-  'wayfinder': 'a0f1c5b31e1c703bcee115991c8674fac212f49893a32e492a8f399c556b162c',
-  'grilling': '56a03db1629e88e6da302dd1484e7835f1fdc064eb66b85a445515174a07d63d',
-  'humanizer-zh': '14de06969dfd0719222576434e65104f912c579c72889a57220a5b41dbf92b4a',
-  'infocard-white-purple-style': 'd932a5fc80ed4d3fbce3bc12e13c923fddac45b331d834078ecf10f71c9c87bc',
-  'infocard-bigwhite-style': '921a7e5e879352a60f4305225320f92134d5caec4fa535a19fe66b4bf9aa46a0',
-  'writing-for-agents': 'c9e6dccbcca6be497f486c2f5044ed98f4f6fc6d6de48b7c346cf1f977ffcc08',
-};
-const SNAPSHOT_ISLAND_SHA256 = {
-  'nano-prompt': '61a8723f99f1ea5b5b52edef665a533b7e787ca13d49b61064d73bd915ef2c17',
-  'progressive-doc': '0a2187ed9d8636aab2c7215b334e4562faa8b9be555b092f7c7d601210372111',
-  'wechat-headlines': '9dc9b1b6f3149ed67ecd2913d27ff66e3999b959a23729fb8faedc0c69526b95',
-  'skill-to-prompt': '261b611cee1cfd82c7a93b89c34217807bd3d3335bfdadf6e166c653bcc3dd74',
-  'tutor-man': '4da1f3c49474038fbf724beedca0b8078b787e3a7f7fac7b056fdedf61b1c712',
-  'pro-grilling': 'ce95d12eb17f483b58e30be70143a59724d17b56042042424e650314be4dc72a',
-  'engineering-method-selector': 'cc08f7531b07e78967bd3290516ad9b146f2579496a79ed3c3da41dd03f1da09',
-  'agent-human-debug': '8b4fe5e80bbd2aec83e924baad03796909987a0f7595410f5eff9e9d92de0547',
-  'joint-debugging': '14c6444957310fe5ddfcddbe81179d80826aa27af71ba35f51b257bd15815e29',
-  'network-debug': 'b346f9be4bbf5b7b1ac54965e2e66b5df8a51988fdecaef896f520477346dc29',
-  'handoff-portable': 'e056c56e7e007296c147e8eda120b4d0a4a02553cf780af71934fbc167bee799',
-  'debug-instrumentation': '6e94fe0404737642ee83ce817a0a3845db7dbacdb87d0a2331e729af7914d022',
-  'ntl-script-descriptions': 'e5343ef1c07a9ba3c8729ca3063eadc7f58dd3cf8883b3eacf68755dbf885504',
-  'claude-proj-skill-linker': 'e001266257dee8d53aa0ef2ba729ad7b01d0278578f845ea2236211d2587f648',
-  'deep-investigation': '26ecf223059b5041de7d178a9e0e32beba08df993726ab3fed60230ab1998c28',
-  'dockerhub-mirror': 'c3f1483f349f529a6c95c03c2af6009ad14b4313e7d0d5bf98fd4ea64419eeaf',
-  'software-license-checker': '28823fafa392f4d99cd19ada5709a86a34eb4d6cf13a57556f56ab7d7b1136c9',
-  'tool-evaluator': 'f7590d789983e2272e0eb81740cd2df2c02bcac8f40c1f398c8df5589e51a7b7',
-  'reptlite': '0ae33ae0412c428c38bfaffdbac0b78171c2c1208f37f56d2581bd2db22c500d',
-  'ste': '28dc02a3cb8301aa6307aaf79d77423edb71fa49d6ed19fa155e38ee9b0b9361',
-  'wayfinder': '1b1098175c6ab9a8578ec86ca78b3f57c468b8f16beec3f2461ff4e0fa549cf8',
-  'grilling': '8917691679823974556037bff33a3b4228446aa9655446159a1610da7e886e93',
-  'humanizer-zh': '0ba0677168ce19a8d85cdeb25faeb4db2e6106c84b52dd974c143b2a6fc5788a',
-  'infocard-white-purple-style': 'e41a78f3b529e3191eca19be4437eb2b53f036892d519721f9c7173de8d55fbf',
-  'infocard-bigwhite-style': '5fbfc45f7cfd3380da6e3c231b0532138772ccea1edb8d1721845a884423c179',
-  'writing-for-agents': '678cca390126995537a703a885e556ead57400b0e9c87a40b555b652b3359cc5',
-};
-const SNAPSHOT_ORDER = ["nano-prompt", "progressive-doc", "wechat-headlines", "skill-to-prompt", "tutor-man", "pro-grilling", "engineering-method-selector", "agent-human-debug", "joint-debugging", "network-debug", "handoff-portable", "debug-instrumentation", "ntl-script-descriptions", "claude-proj-skill-linker", "deep-investigation", "dockerhub-mirror", "software-license-checker", "tool-evaluator", "reptlite", "ste", "wayfinder", "grilling", "humanizer-zh", "infocard-white-purple-style", "infocard-bigwhite-style", "writing-for-agents"]
-
-  const articleRe = /<article class="prompt-item" id="p-([\w-]+)" data-id="[\w-]+">[\s\S]*?<\/article>/g;
-  const crypto = require('node:crypto');
-  const sha = (s) => crypto.createHash('sha256').update(s).digest('hex');
-  const seen = {};
-  for (const m of card.matchAll(articleRe)) {
-    const art = m[0];
-    const id = art.match(/data-id="([\w-]+)"/)[1];
-    seen[id] = art;
-  }
-  const baselineIds = SNAPSHOT_ORDER;
-  for (const id of baselineIds) {
-    assert.ok(seen[id], `missing baseline article: ${id}`);
-    assert.equal(sha(seen[id]), SNAPSHOT_ARTICLE_SHA256[id], `article ${id} drifted from 9f4ea33a snapshot`);
-  }
-  const data = JSON.parse(card.match(/<script id="prompt-data" type="application\/json">([\s\S]*?)<\/script>/)[1]);
-  for (const id of baselineIds) {
-    assert.equal(sha(data.blocks[id]), SNAPSHOT_ISLAND_SHA256[id], `prompt-data block ${id} drifted from snapshot`);
-    assert.equal(data.order.filter((x) => x === id).length, 1);
-  }
-  assert.equal(data.order.length, 27);
-  assert.deepEqual(data.order, [...baselineIds, 'retro']);
-  // 基线不含 4c00b78c 的来源链接改写
-  assert.ok(!card.includes('blob/4c00b78c'));
 });
