@@ -1,0 +1,2 @@
+- [my-prompts 信息卡更新流程](my-prompts-update.md) — 源快照对齐、交互兼容与验收。
+- [my-prompts 更新复核补充](my-prompts-update-review.md) — 未收录清单及动态导航排名的核对。

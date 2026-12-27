@@ -10,15 +10,20 @@
 - `evidence.jsonl` — 证据账本（每条经验的依据记录）。
 - `wiki/` — 关联 Wiki（可选；首次确认保存 Wiki 页时才创建，帮助与任务开始不创建）。
 
-## 预览（只读浏览记忆）
+## 常用命令
 
-从项目根运行：
+在项目根运行（需要 Node.js 22+）；npm 客户端与 Skill 使用同一份运行时，行为一致：
 
 ```
-node <psm-skill-dir>/runtime-dist/psm-cli.js preview
+npx @ccwq/psm preview
+npx @ccwq/psm recall -- "问题正文"
+npx @ccwq/psm read
+npx @ccwq/psm library-status
+npx @ccwq/psm catalog --by tag
 ```
 
-`<psm-skill-dir>` 是 psm 技能安装目录：把占位替换成实际技能目录路径，命令指向该目录下的 `runtime-dist/psm-cli.js`。
+`preview` 只读浏览与维护记忆；`recall` 按任务正文召回相关记忆；`read` 读取记忆正文；
+`library-status` 查看库状态；`catalog --by tag` 按标签列出记忆。
 
 ## 关闭自动行为
 
@@ -32,8 +37,7 @@ node <psm-skill-dir>/runtime-dist/psm-cli.js preview
 
 ## 卸载与数据保留
 
-卸载 psm 技能不会删除本库：数据保留原处。要彻底清除数据，先备份，再由用户
-手动删除实际使用的库目录。
+卸载 psm 技能不会删除本库：数据保留原处。要彻底清除数据，由用户确认后手动删除实际使用的库目录。
 
 ## 库目录
 
