@@ -109,10 +109,10 @@ test('my-prompts card keeps existing localStorage copy-count import/export intac
 test('my-prompts card first-screen revision remains in place', () => {
   assert.match(card, /\.hero\{padding:20px min\(5vw,44px\) 14px/);
   assert.match(card, /'copy-btn small'/);
-  assert.match(card, /使用指数 · 28 项按复制次数降序/);
+  assert.match(card, /使用指数 · 29 项按复制次数降序/);
 });
 
-const sourceOrder = ["nano-prompt", "progressive-doc", "wechat-headlines", "txsum", "skill-to-prompt", "prompt-refine", "tutor-man", "pro-grilling", "engineering-method-selector", "agent-human-debug", "network-debug", "handoff-portable", "debug-by-trace-piont", "ntl-script-descriptions", "claude-proj-skill-linker", "deep-investigation", "dockerhub-mirror", "software-license-checker", "tool-evaluator", "reptlite", "ste", "wayfinder", "grilling", "humanizer-zh", "infocard-white-purple-style", "infocard-bigwhite-style", "writing-for-agents", "retro"];
+const sourceOrder = ["nano-prompt", "progressive-doc", "wechat-headlines", "txsum", "skill-to-prompt", "prompt-refine", "tutor-man", "pro-grilling", "engineering-method-selector", "agent-human-debug", "network-debug", "handoff-portable", "debug-by-trace-piont", "ntl-script-descriptions", "claude-proj-skill-linker", "deep-investigation", "dockerhub-mirror", "software-license-checker", "tool-evaluator", "reptlite", "auq", "ste", "wayfinder", "grilling", "humanizer-zh", "infocard-white-purple-style", "infocard-bigwhite-style", "writing-for-agents", "retro"];
 const sourceHashes = {
   "nano-prompt": "61a8723f99f1ea5b5b52edef665a533b7e787ca13d49b61064d73bd915ef2c17",
   "progressive-doc": "0a2187ed9d8636aab2c7215b334e4562faa8b9be555b092f7c7d601210372111",
@@ -134,6 +134,7 @@ const sourceHashes = {
   "software-license-checker": "28823fafa392f4d99cd19ada5709a86a34eb4d6cf13a57556f56ab7d7b1136c9",
   "tool-evaluator": "f7590d789983e2272e0eb81740cd2df2c02bcac8f40c1f398c8df5589e51a7b7",
   "reptlite": "1ea051751e36edb2d91b9471d6bd4019aa42b8998e2c443227e4fe78d1b4503d",
+  "auq": "926785ccc564995a3379d6bbc479ed340dd3b3a1cd8225364b81611e0e9d9449",
   "ste": "28dc02a3cb8301aa6307aaf79d77423edb71fa49d6ed19fa155e38ee9b0b9361",
   "wayfinder": "1b1098175c6ab9a8578ec86ca78b3f57c468b8f16beec3f2461ff4e0fa549cf8",
   "grilling": "8917691679823974556037bff33a3b4228446aa9655446159a1610da7e886e93",
@@ -144,7 +145,7 @@ const sourceHashes = {
   "retro": "bcb73f3693aaadc77bd79bf384400eb7a6b807fc21cdbd686abfd77491099dce"
 };
 const data = JSON.parse(card.match(/<script id="prompt-data" type="application\/json">([\s\S]*?)<\/script>/)[1]);
-test('my-prompts verbatim frozen source ce10e7f0: exact order, rendered blocks and copy data', () => {
+test('my-prompts verbatim frozen source 5af72bb5: exact order, rendered blocks and copy data', () => {
   assert.deepEqual(data.order, sourceOrder);
   assert.deepEqual(Object.keys(data.blocks), sourceOrder);
   const articles = [...card.matchAll(/<article class="prompt-item" id="p-([\w-]+)" data-id="\1">[\s\S]*?<pre><code>([\s\S]*?)<\/code><\/pre>/g)];
