@@ -1,0 +1,360 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="codex-notebook" style="--theme:codex-notebook">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Agent RSI 02：记忆自进化——Claude Code / Codex / OpenClaw / Hermes 的后台整理拆解</title>
+<meta name="slug" content="agent-rsi02-memory">
+<style>
+  :root{
+    /* 主题令牌：codex-notebook（source: theme/codex-notebook.html） */
+    --bg:#f5f1e8;--paper:#fffaf0;--paper-2:#fff2d6;--ink:#1f1a16;--muted:#6d645a;--line:#2a241f;
+    --red:#e24b3b;--green:#77bf52;--yellow:#f4d35e;--blue:#9fc7ef;--pink:#f5b7cd;--orange:#f2a65a;
+    --shadow:5px 5px 0 rgba(42,36,31,.95);--max:1180px;
+    /* 组件级派生令牌 */
+    --sticker-red-bg:#ffe1dc;--sticker-green-bg:#e5f6d8;--sticker-yellow-bg:#fff0a8;--sticker-blue-bg:#d8ecff;--sticker-pink-bg:#f8d6e7;
+    --note-yellow-bg:#fff0a8;--note-green-bg:#e8f5cc;--note-pink-bg:#f9d9e6;--note-blue-bg:#d8ecff;--note-orange-bg:#ffe1c3;
+    --hero-grad-a:#fff7e7;--hero-grad-b:#fff0d8;--benefits-bg:#fff8ea;--quote-bg:#fffef7;--mini-grad-b:#fff7ea;
+    --code-bg:#f1f3f5;--code-border:#d5d8df;--body-text:#463f36;--pin-yellow-bg:#fff0a8;--footer-bg:#de3a31;--spiral-rail:#d9d2c6;
+    --caveat-bg:#fff4e2;--caveat-line:#f2a65a;--table-head-bg:#fff2d6;--table-zebra:#fffcf4;--code-inline-bg:#f1f3f5;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0;overflow-x:hidden}
+  body{background:var(--bg);color:var(--ink);font-family:Inter,system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;line-height:1.72;text-rendering:optimizeLegibility}
+  body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;opacity:.22;background-image:repeating-linear-gradient(0deg, rgba(42,36,31,.08) 0 1px, transparent 1px 28px),repeating-linear-gradient(90deg, rgba(42,36,31,.05) 0 1px, transparent 1px 28px);mix-blend-mode:multiply}
+  a{color:inherit;text-decoration:underline;text-underline-offset:2px}
+  code,kbd,pre{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+  .page{width:min(var(--max),calc(100% - 24px));margin:0 auto;padding:18px 0 54px;position:relative;z-index:1}
+  .card{background:var(--paper);border:2.5px solid var(--line);box-shadow:var(--shadow)}
+
+  /* hero */
+  .hero{display:grid;grid-template-columns:1.05fr .95fr;gap:14px;padding:16px;margin-bottom:14px;background:linear-gradient(180deg,var(--hero-grad-a) 0%,var(--hero-grad-b) 100%)}
+  .banner{display:inline-block;padding:6px 10px;background:var(--line);color:var(--paper);box-shadow:4px 4px 0 var(--line);font:800 12px/1 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.06em;margin:4px 0 10px}
+  .title{font:900 clamp(26px,4vw,52px)/.98 Georgia,"PingFang SC","Microsoft YaHei",serif;margin:0 0 8px;letter-spacing:-.03em}
+  .title .red{color:var(--red)}
+  .lead{margin:0 0 12px;font-size:14px;line-height:1.8;color:var(--muted);max-width:58ch}
+  .sticker-row{display:flex;flex-wrap:wrap;gap:8px}
+  .sticker{padding:5px 9px;border:2px solid var(--line);box-shadow:3px 3px 0 var(--line);font:800 11px/1 ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--paper);white-space:nowrap}
+  .sticker.red{background:var(--sticker-red-bg)}.sticker.green{background:var(--sticker-green-bg)}.sticker.yellow{background:var(--sticker-yellow-bg)}.sticker.blue{background:var(--sticker-blue-bg)}.sticker.pink{background:var(--sticker-pink-bg)}
+  .hero-side{display:grid;gap:10px;align-content:start}
+  .hero-side .chip{justify-self:end}
+  .pin{display:inline-flex;align-items:center;gap:8px;padding:6px 10px;border:2px solid var(--line);box-shadow:3px 3px 0 var(--line);background:var(--pin-yellow-bg);font:800 11px/1 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.04em;width:fit-content}
+  .pin::before{content:"📎"}
+  .quote{padding:10px 12px;border:2px solid var(--line);background:var(--quote-bg);box-shadow:3px 3px 0 var(--line);font:700 13px/1.65 Georgia,"PingFang SC","Microsoft YaHei",serif}
+  .quote em{font-style:normal;color:var(--red)}
+  .chips-row{display:flex;flex-wrap:wrap;gap:8px}
+  .chips-row span{padding:5px 8px;border:2px solid var(--line);box-shadow:3px 3px 0 var(--line);font:800 11px/1 ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--paper)}
+
+  /* section grid + notes */
+  .section-grid{display:grid;grid-template-columns:1fr 1.12fr;gap:14px;margin-bottom:14px}
+  .spiral{position:relative;padding:14px 14px 16px;overflow:hidden}
+  .spiral::before{content:"";position:absolute;left:-1px;top:-1px;bottom:-1px;width:20px;background:var(--spiral-rail);border-right:2px solid var(--line);background-image:radial-gradient(circle at 50% 18px, var(--paper) 0 4px, transparent 4px),radial-gradient(circle at 50% 42px, var(--paper) 0 4px, transparent 4px),radial-gradient(circle at 50% 66px, var(--paper) 0 4px, transparent 4px),radial-gradient(circle at 50% 90px, var(--paper) 0 4px, transparent 4px),radial-gradient(circle at 50% 114px, var(--paper) 0 4px, transparent 4px),radial-gradient(circle at 50% 138px, var(--paper) 0 4px, transparent 4px);background-size:20px 24px}
+  .spiral-content{margin-left:30px}
+  .stack{display:grid;gap:10px}
+  .note{position:relative;padding:12px 12px 12px 13px;border:2px solid var(--line);box-shadow:4px 4px 0 var(--line)}
+  .note::after{content:"";position:absolute;right:10px;top:10px;width:12px;height:12px;border-radius:50%;background:var(--note-blue-bg);opacity:.55}
+  .note h3{margin:0 0 6px;font:900 14px/1.18 Georgia,"PingFang SC","Microsoft YaHei",serif}
+  .note p{margin:0;font-size:12.8px;line-height:1.6;color:var(--body-text)}
+  .note code,.preview-box code,.mini code{padding:1px 5px;background:var(--code-inline-bg);border:1px solid var(--code-border);font-size:11.5px}
+  .note .ico{font-size:20px;line-height:1;margin-bottom:6px}
+  .note.yellow{background:var(--note-yellow-bg)}.note.green{background:var(--note-green-bg)}.note.pink{background:var(--note-pink-bg)}.note.blue{background:var(--note-blue-bg)}.note.orange{background:var(--note-orange-bg)}
+
+  /* preview / 正文块 */
+  .preview{display:grid;gap:10px;padding:14px;margin-bottom:14px;background:var(--paper)}
+  .preview-head{display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap}
+  .preview-head b{font:900 18px/1.15 Georgia,"PingFang SC","Microsoft YaHei",serif}
+  .preview-head span{padding:5px 8px;border:2px solid var(--line);background:var(--paper);box-shadow:3px 3px 0 var(--line);font:800 10.5px/1 ui-monospace,SFMono-Regular,Menlo,monospace;text-transform:uppercase}
+  .preview-box{padding:12px;border:2px solid var(--line);background:var(--paper);box-shadow:3px 3px 0 var(--line)}
+  .preview-box h4{margin:0 0 8px;font-size:13.5px;line-height:1.25}
+  .preview-box p,.preview-box li{margin:0 0 9px;font-size:13px;line-height:1.72;color:var(--body-text)}
+  .preview-box p:last-child{margin-bottom:0}
+  .preview-box ul,.preview-box ol{margin:0 0 9px;padding-left:20px}
+  .preview-box li{margin-bottom:5px}
+  .preview-box strong{color:var(--ink)}
+  .preview-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .mini{padding:10px;border:2px solid var(--line);background:linear-gradient(180deg,var(--paper) 0,var(--mini-grad-b) 100%);box-shadow:3px 3px 0 var(--line)}
+  .mini b{display:block;margin-bottom:5px;font-size:12.6px}
+  .mini span{display:block;font-size:12px;line-height:1.6;color:var(--body-text)}
+  .mini code{display:block;margin-top:6px;padding:6px 8px;background:var(--code-bg);border:1px solid var(--code-border);font-size:11.5px;white-space:pre-wrap}
+  pre{margin:0 0 10px;padding:11px 12px;background:var(--code-bg);border:2px solid var(--code-border);box-shadow:3px 3px 0 var(--line);font-size:12.4px;line-height:1.6;overflow-x:auto;white-space:pre}
+  pre code{background:none;border:0;padding:0;font-size:inherit}
+  .divert{padding:9px 11px;border-left:4px solid var(--red);background:var(--caveat-bg);font-size:12.6px;line-height:1.7;color:var(--body-text)}
+  .caveat{padding:10px 12px;border:2px dashed var(--caveat-line);background:var(--caveat-bg);font-size:12.6px;line-height:1.7;color:var(--body-text)}
+  .caveat b{color:var(--ink)}
+  .table-wrap{margin:0 0 10px;overflow-x:auto;border:2px solid var(--line);box-shadow:3px 3px 0 var(--line);background:var(--paper)}
+  table{width:100%;border-collapse:collapse;min-width:720px;font-size:12.4px}
+  thead th{background:var(--table-head-bg);text-align:left;padding:9px 10px;border-bottom:2px solid var(--line);font-weight:900;white-space:nowrap}
+  tbody td{padding:9px 10px;border-bottom:1px solid var(--code-border);vertical-align:top;line-height:1.6;color:var(--body-text)}
+  tbody tr:nth-child(even){background:var(--table-zebra)}
+  tbody td b{color:var(--ink)}
+  .tbl-cap{margin:0 0 10px;font-size:12px;line-height:1.65;color:var(--muted)}
+  .bounds{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+  .bound{padding:10px 11px;border:2px solid var(--line);background:var(--paper);box-shadow:3px 3px 0 var(--line)}
+  .bound b{display:block;margin-bottom:6px;font-size:13px}
+  .bound ul{margin:0;padding-left:18px}
+  .bound li{font-size:12.4px;line-height:1.62;color:var(--body-text);margin-bottom:4px}
+  .bound.go{background:var(--note-green-bg)}.bound.stop{background:var(--note-pink-bg)}.bound.how{background:var(--note-blue-bg)}
+
+  .benefits{padding:14px;display:grid;grid-template-columns:1fr 1fr;gap:10px;background:var(--benefits-bg);margin-bottom:14px}
+  .benefit{padding:10px 11px;border:2px dashed var(--line);background:var(--paper)}
+  .benefit b{color:var(--green)}
+  .benefit p{margin:4px 0 0;font-size:12.5px;line-height:1.6;color:var(--body-text)}
+
+  .sources{padding:14px;margin-bottom:14px}
+  .sources h2{margin:0 0 8px;font:900 15px/1.2 Georgia,"PingFang SC","Microsoft YaHei",serif}
+  .sources ol{margin:0;padding-left:20px}
+  .sources li{font-size:12.4px;line-height:1.65;color:var(--body-text);margin-bottom:5px}
+  .sources code{background:var(--code-inline-bg);border:1px solid var(--code-border);padding:1px 4px;font-size:11.5px;word-break:break-all}
+
+  .footer{padding:12px 14px;background:var(--footer-bg);color:var(--paper);display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;box-shadow:var(--shadow)}
+  .footer strong{font:900 18px/1.15 Georgia,"PingFang SC","Microsoft YaHei",serif}
+  .footer .tag{padding:4px 8px;border:2px solid var(--paper);font:800 10.5px/1 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.06em}
+  .doodles{position:absolute;inset:auto 14px 14px auto;font-size:26px;opacity:.9}
+
+  @media (max-width:1080px){
+    .hero,.section-grid,.benefits,.preview-grid,.bounds{grid-template-columns:1fr}
+    .hero-side .chip{justify-self:start}
+  }
+  @media (max-width:720px){
+    .hero>*,.section-grid>*,.preview>*,.preview-grid>*,.bounds>*,.benefits>*{min-width:0}
+    .table-wrap{max-width:100%}
+    .page{width:min(100% - 14px,var(--max));padding:10px 0 28px}
+    .hero{padding:12px}
+    .title{font-size:clamp(24px,8vw,34px)}
+    .lead{font-size:13.5px}
+    .spiral-content{margin-left:24px}
+    .spiral::before{width:16px}
+    .note,.preview,.benefit,.preview-box,.bound,.mini{box-shadow:3px 3px 0 var(--line)}
+    .preview{padding:12px}
+    .preview-box{padding:10px}
+    .preview-box p,.preview-box li{font-size:13px}
+    .preview-head b{font-size:16px}
+    .footer{flex-direction:column;align-items:flex-start}
+    .footer strong{font-size:16px}
+    table{min-width:620px;font-size:12px}
+    thead th,tbody td{padding:8px}
+    pre{font-size:11.6px;padding:9px 10px}
+    .tbl-cap{font-size:11.5px}
+  }
+</style>
+</head>
+<body>
+<main class="page">
+
+  <section class="hero card" id="hero">
+    <div>
+      <div class="banner">AGENT RSI 02 · 记忆自进化</div>
+      <h1 class="title">权重一行没改，<span class="red">Agent 怎么自己长出记忆</span></h1>
+      <p class="lead">底座模型不变，前沿 Coding Agent 靠的是外挂机制：把会话轨迹抽成条目、分层存进本地文件、在预算内召回、后台再整理成 Skill。本文对照 Claude Code、Codex、OpenClaw、Hermes 四套实现，逐层拆开记忆抽取、召回、整理与技能晋升各自怎么做。</p>
+      <div class="sticker-row">
+        <span class="sticker green">Codex 两阶段管线 · 源码已核</span>
+        <span class="sticker blue">Claude Code 200 行 / 25KB · 官方已核</span>
+        <span class="sticker yellow">Auto Dream = 第三方实测口径</span>
+        <span class="sticker pink">OpenClaw = 社区文档口径</span>
+      </div>
+    </div>
+    <div class="hero-side">
+      <div class="pin chip">先看结论</div>
+      <div class="quote">长期上限不在"记了多少"，而在<em>能不能把高频经验编译成可回归、可回滚的 Skill</em>。</div>
+      <div class="chips-row">
+        <span>MEMORY.md</span><span>SKILL.md</span><span>Git 基线 diff</span><span>冻结快照</span>
+      </div>
+    </div>
+  </section>
+
+  <section class="section-grid">
+    <aside class="spiral card">
+      <div class="spiral-content">
+        <div class="pin" style="margin-bottom:10px">四个核心要点</div>
+        <div class="stack">
+          <article class="note yellow"><div class="ico">🧭</div><h3>三层边界别混</h3><p>Context Engineering 管单次会话读什么；Memory 管跨会话存得住、找得到；Memory Evolution 管久放之后不腐化。</p></article>
+          <article class="note green"><div class="ico">🧠</div><h3>记忆是五段流水线</h3><p>抽取 → 组织 → 召回 → 整理 → 遗忘失效。多数项目只做了前三段，于是记忆库几周就膨胀失真。</p></article>
+          <article class="note blue"><div class="ico">📐</div><h3>预算决定召回形态</h3><p>Claude Code 每次只注入 <code>MEMORY.md</code> 前 200 行或 25KB；Hermes 常驻只有 2200 + 1375 字符，其余全靠 SQLite 按需回查。</p></article>
+          <article class="note pink"><div class="ico">⬆️</div><h3>晋升才是分水岭</h3><p>Codex 的规则写死在 consolidation 模板里：同一流程重复超过一次就编译成 <code>SKILL.md</code>，写不出可靠流程就不建。</p></article>
+        </div>
+      </div>
+    </aside>
+
+    <div class="preview card">
+      <div class="preview-head"><b>速览：四家到底差在哪</b><span>snapshot 2026-12-28</span></div>
+      <div class="preview-box">
+        <p><strong>Claude Code</strong> 把记忆当上下文：<code>CLAUDE.md</code> 由人写、Auto Memory 由模型自己写，启动时只注入 <code>MEMORY.md</code> 前 200 行或 25KB，主题文件等模型按线索再读。优势是零向量库运维、人随时能改；代价是记忆强绑单个项目目录，基本放弃跨仓库语义检索。</p>
+        <p><strong>Codex</strong> 是唯一把整条管线开源的：root session 启动时异步跑两阶段，Phase 1 逐会话并行抽取并脱敏，Phase 2 拿全局锁、按 Git 基线算增量 diff，再把 diff 交给一个断网、只能写记忆目录的子 Agent 整理，写完重置基线。</p>
+        <p><strong>OpenClaw</strong> 面向个人多场景：<code>MEMORY.md</code> + <code>USER.md</code> + 日期日志，检索是向量与 BM25 融合再乘 30 天半衰期衰减，最后 MMR 重排；后台 Light / REM / Deep 三阶段 Dreaming，Deep 阶段要同时过召回分、召回次数和独立查询数三道门才晋升。</p>
+        <p><strong>Hermes</strong> 走另一端：常驻文件给极小硬额度（2200 / 1375 字符），超限直接拒写，倒逼 Agent 主动合并；会话启动注入冻结快照，中途新记忆只落盘不重写系统提示，换来长会话期间 Prompt Cache 稳定命中。</p>
+        <p><strong>选型分水岭</strong>：单机开发、要求人工可改和零运维，文件化分层就够；一旦需要跨端共享、多实体关系推理或审计历史时间线，才值得上外部双时态引擎。</p>
+        <div class="divert">到这里已足够判断该走哪条路线。下面展开记忆抽取、召回、整理、技能晋升的具体机制，标清哪些是官方或源码口径、哪些只是第三方与社区口径。</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="preview card">
+    <div class="preview-head"><b>01 · 三层边界与五阶段生命周期</b><span>为什么"存下来"只是起点</span></div>
+    <div class="preview-box">
+      <p><strong>Context Engineering（单会话读时调度）</strong>：解决"这一轮推理看到哪些信息"，包含压缩、工具输出裁剪、稳定前缀布局、渐进式披露，通常不改跨会话状态。</p>
+      <p><strong>Memory（跨会话持久化组织）</strong>：解决"存得住、找得到"，把项目约定、用户偏好、历史经验按作用域分类写入本地文件或外部存储，并建索引支持按需召回。</p>
+      <p><strong>Memory Evolution（记忆治理与演化）</strong>：工作在记忆之上的持续层，靠三件事压住腐化——按验证结果筛选晋升、在后台整理中消解冲突并淘汰过时条目、把高频且步骤稳定的经验编译成可执行的 Skill。</p>
+      <p>原文的判断很直接：只做前两层，记忆库用上几周就会膨胀失真，决定长期上限的是第三层。</p>
+      <h4>五阶段怎么串</h4>
+      <ul>
+        <li><strong>抽取</strong>：从原始对话、工具调用和报错轨迹里滤掉寒暄与中间试错，产出带时间戳和作用域的结构化候选条目。</li>
+        <li><strong>组织</strong>：决定条目放常驻索引、按需主题文件还是结构化存储，保证读时 Token 预算可控。</li>
+        <li><strong>召回</strong>：在任务循环里用目录导航、BM25、向量检索或混合重排，只送最小相关切片。</li>
+        <li><strong>整理与演化</strong>：后台异步合并重复、改写矛盾条目、把相对时间归一化成绝对日期，并提炼高频流程成 Skill。</li>
+        <li><strong>遗忘与失效</strong>：对长期未命中、代码已重构或偏好已变的条目做衰减、归档或标记失效。</li>
+      </ul>
+      <div class="caveat"><b>溯源与边界：</b>三层划分、五阶段与 Reflexion / Voyager 两个原型均出自 FishWoWaterA 的 X 长文《Agent RSI 02》。Reflexion（2023）贡献的是"用语言反馈代替数值梯度"、反思须锚定外部客观反馈、记忆文本要短小；Voyager（2023）贡献的是"语义描述做检索键 + 可执行代码做产物"，这就是今天 SKILL.md 头部写 description、正文与 scripts/ 承载流程的直接来源。</div>
+    </div>
+  </section>
+
+  <section class="preview card">
+    <div class="preview-head"><b>02 · 抽取：什么样的轨迹才值得变成记忆</b><span>evidence first</span></div>
+    <div class="preview-box">
+      <p>抽取这一层最容易出两种毛病：一是把寒暄和中间试错也当经验存下来，二是把一次性的环境坑点升级成"永久规则"。Codex 的做法是先用准入条件筛掉大部分噪声，再让模型输出结构化字段，最后统一脱敏。</p>
+      <div class="preview-grid">
+        <div class="mini"><b>准入筛选（Codex）</b><span>只取允许的交互式来源、处在配置时间窗口内、已空闲足够久（避开仍在进行中的活跃会话）、且没有被别的 worker 认领的记录；每次启动认领量有上限。</span></div>
+        <div class="mini"><b>输出结构化字段</b><span>每个会话产出详尽的 raw_memory、紧凑的 rollout_summary、可选 rollout_slug——一个存细节、一个进索引、第三个给文件起名。</span></div>
+        <div class="mini"><b>落库前脱敏</b><span>生成的记忆字段会被自动扫描，密钥替换成 [REDACTED_SECRET]。</span></div>
+        <div class="mini"><b>状态要可判</b><span>结果分 succeeded、succeeded_no_output（跑通了但没有可复用价值）、failed（带退避重试，避免热循环打满配额）三种，失败不是丢弃而是排队。</span></div>
+      </div>
+      <p>Reflexion 给的两条底线至今仍然适用：失败反思必须锚定外部客观反馈（单测、环境信号），不能靠模型凭空复盘；记忆文本必须短小且直指纠偏动作，否则会迅速稀释上下文注意力。</p>
+    </div>
+  </section>
+
+  <section class="preview card">
+    <div class="preview-head"><b>03 · 召回：预算大小决定检索形态</b><span>read-time budget</span></div>
+    <div class="preview-box">
+      <p>召回方式几乎是预算的直接函数。常驻额度越小，越依赖"平时不装、要用再查"的外部检索；额度够大，才谈得上把索引整体注入上下文。</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>实现</th><th>常驻预算</th><th>其余记忆怎么找回来</th><th>换来的好处</th></tr></thead>
+          <tbody>
+            <tr><td><b>Claude Code</b></td><td><code>MEMORY.md</code> 前 200 行或 25KB（官方文档）</td><td>主题文件默认不加载，模型从索引看到线索后再用文件工具按需读取</td><td>读时开销可控，不破坏前缀缓存</td></tr>
+            <tr><td><b>Codex</b></td><td>README 未给单一字符上限；记忆工件分 <code>raw_memories.md</code>、<code>rollout_summaries/</code> 与 <code>MEMORY.md</code> 等层</td><td>state DB 选样 + <code>rollout_summaries/</code> 索引，再由整理 Agent 压缩进 MEMORY.md</td><td>跨会话可选样、按使用频次排序</td></tr>
+            <tr><td><b>OpenClaw</b></td><td>精炼 <code>MEMORY.md</code> + 可选 <code>USER.md</code>，日志按日期切分</td><td>本地 SQLite 索引，向量相似度与 BM25 融合，乘 30 天半衰期衰减与重要性权重，再 MMR 重排去重</td><td>兼顾新近性与噪声控制</td></tr>
+            <tr><td><b>Hermes</b></td><td>MEMORY.md 2200 字符 + USER.md 1375 字符（合计约 1300 tokens）</td><td>大量历史细节留在 SQLite，用 session_search 的 FTS5 全文检索按需回查</td><td>不依赖 Embedding，Prompt Cache 稳定</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="tbl-cap">移动端表格可左右滑动查看完整对比 · Claude Code 的 200 行 / 25KB 与 Hermes 字符上限来自对应文档口径，本卡未在本地复测实际注入量</p>
+      <p>几个容易被忽略的细节：Claude Code 触及预算时会引导把索引条目压成单行指针、细节下沉到主题文件；Codex 渲染 <code>raw_memories.md</code> 时按稳定 thread_id 升序而不是按频次排名，避免排序微调造成大面积无意义 diff；OpenClaw 在上下文压缩前会先刷写一次记忆，防止关键信息在摘要时丢失。</p>
+    </div>
+  </section>
+
+  <section class="preview card">
+    <div class="preview-head"><b>04 · 整理：后台 Dreaming 的四种做法</b><span>consolidation</span></div>
+    <div class="preview-box">
+      <p><strong>Claude Code 的 Auto Dream</strong>（第三方实测口径，未写入官方文档）：通过 <code>/memory</code> 面板开关，写入 <code>~/.claude/settings.json</code> 的 <code>autoDreamEnabled</code>；不按会话结束触发，而是检查自上次整理以来触碰该项目的累计会话数是否达到服务端下发的阈值；启动前抢目录锁防止并行会话互相覆写，中途被强杀会把文件回滚到整理前状态。流水线四段：</p>
+      <ul>
+        <li><strong>Orient</strong>：通读现有 MEMORY.md 与全部主题文件，摸清已有条目再动笔。</li>
+        <li><strong>Gather signal</strong>：扫近期会话，重点提取用户纠正、显式要求记住的事实和反复出现的主题。</li>
+        <li><strong>Consolidate</strong>：融合新信号、合并语义重复项、删掉被新事实推翻的旧规则，把"昨天""上周"改写成绝对日期。</li>
+        <li><strong>Prune and index</strong>：冗长细节剥离到主题文件，索引压回 200 行 / 25KB 预算内；没有值得整理的增量就返回无变更，不硬造修改。</li>
+      </ul>
+      <p><strong>Codex 的 Phase 2</strong>（源码 README 已核）：拿唯一的全局互斥锁并持续续租心跳，按"冷记忆先剔除、再按使用次数与最近使用时间排序"挑出有界 top-N；把工作区同步成 <code>raw_memories.md</code> 与 <code>rollout_summaries/</code>，对照 <code>~/.codex/memories/.git</code> 基线生成 <code>phase2_workspace_diff.md</code>；同步后没有变更就直接标记成功退出、零模型调用；有变更才拉起内部整理子 Agent，只给它 diff 文件路径与目录上下文，在无需人工审批的后台模式下运行，并施加三重硬隔离——完全断网、仅允许写本地记忆目录、禁用 collab 防止递归派生子 Agent。子 Agent 成功后先删除 diff 文件再重置 Git 基线，避免已删除内容残留在不可达的 Git 对象里。</p>
+      <p><strong>OpenClaw 的 Light / REM / Deep</strong>（社区文档口径）：Light 收集短期日志与近期召回信号；REM 提炼跨日模式并把叙事性反思写进 <code>DREAMS.md</code>；Deep 采用严格的晋升门控，只有同时满足综合召回分、累计召回次数与独立查询数阈值的候选，才晋升写入长期 <code>MEMORY.md</code>，并自动排除不可信来源。</p>
+      <p><strong>Hermes 的自改进审查</strong>：后台周期性审查近期会话，自主决定是精炼 MEMORY.md，还是把重复工作流沉淀或更新为 Skill；同时每条记忆写入前过安全扫描，拦截提示词注入、数据外泄模式与不可见 Unicode 字符，可开启人工审批。</p>
+      <div class="caveat"><b>不要写成确定事实的两点：</b>其一，Auto Dream 的开关名、阈值触发、锁与回滚、四阶段流程来自第三方对 v2.1.220 二进制与实测报告的分析，官方文档未收录，具体行为可能随版本迭代变化。其二，OpenClaw 社区文档记录其后把部分离线 Dreaming 职责调整为更轻量的压缩前刷写与插件化记忆后端，这属于社区记录，本卡未取得官方逐条确认。</div>
+    </div>
+  </section>
+
+  <section class="preview card">
+    <div class="preview-head"><b>05 · 技能晋升：记忆怎么变成 Skill</b><span>memory → skill</span></div>
+    <div class="preview-box">
+      <p>记忆停留在文字层面，收益会随用得越多而摊薄；只有编译成带触发条件、输入、步骤、验收方式的 Skill，才真正能稳定复现。Codex 把这件事的判定规则直接写死在 consolidation 模板里，四条：</p>
+      <ul>
+        <li><strong>用户偏好优先于流水账</strong>：优先保留"能减少未来用户反复纠正和打断"的稳定偏好、雷区与决策触发器，拒绝泛泛建议（如"仔细检查文档"）或复制大段原始工具输出。</li>
+        <li><strong>重复超一次即编译 SKILL.md</strong>：某套操作流程在历史记录中重复出现不止一次，且能明显省时或降错时，直接新建或合并更新 <code>skills/&lt;NAME&gt;/SKILL.md</code>；写不出可靠流程时宁可不建。</li>
+        <li><strong>回写指针与跨层去重</strong>：更新技能后回到 MEMORY.md 对应任务段落补上指向该 SKILL.md 和关键 <code>rollout_summaries/</code> 的引用指针，并清除 memory_summary.md、MEMORY.md 与 skills/ 之间的重复叙述。</li>
+        <li><strong>基于证据来源的删除传播与防注入</strong>：原始会话记录是不可变证据，工具输出与第三方文本严格视为数据而非指令；源输入从工作区移除时，只删除仅由它支撑的结论。</li>
+      </ul>
+      <p>通用一点说，五阶段编译管线是：轨迹采集与过滤（保留带结果信号的高价值片段并脱敏）→ 模式聚类与候选提炼（跨会话重复超过阈值，比如 2 到 3 次）→ 分层归因路由 → 沙箱与离线回归验证 → 版本发布与衰退监控。中间的归因路由决定每条经验去哪：</p>
+      <div class="preview-grid">
+        <div class="mini"><b>留在主题记忆</b><span>局部事实、特定项目背景、单次环境坑点、易变偏好。</span></div>
+        <div class="mini"><b>编译为 SKILL.md</b><span>可重复触发、步骤明确、输入输出清晰、可独立验证的 SOP 或脚本。</span></div>
+        <div class="mini"><b>进入全局 Prompt</b><span>跨任务通用的推理原则、输出风格或全局约束，交给提示词侧的优化循环。</span></div>
+        <div class="mini"><b>先验证再发布</b><span>隔离环境跑历史样本与边界用例，确认成功率提升、不拖垮原任务、不带来额外 Token 膨胀。</span></div>
+      </div>
+      <p>Codex 给出的完整链路是：Codex 已经跑通本地记忆到 SKILL.md 的端到端闭环；最值得直接复用的工程设计，是用 Git diff 把每次后台整理收敛成增量归并，并用断网、禁协作的沙箱子 Agent 把写入风险锁死在记忆目录内。</p>
+    </div>
+  </section>
+
+  <section class="preview card">
+    <div class="preview-head"><b>06 · 横向对比与两派路线</b><span>选型依据</span></div>
+    <div class="preview-box">
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>维度</th><th>Claude Code</th><th>Codex</th><th>OpenClaw</th><th>Hermes</th></tr></thead>
+          <tbody>
+            <tr><td><b>人工指令 vs 自动记忆</b></td><td>CLAUDE.md 与 Auto Memory 双轨</td><td>AGENTS.md 与自动记忆分离</td><td>MEMORY.md / USER.md / 日期日志</td><td>MEMORY.md / USER.md 硬额度</td></tr>
+            <tr><td><b>整理触发</b></td><td>累计会话数达阈值（第三方口径）</td><td>root session 启动时异步，Phase 1 后 Phase 2</td><td>后台 Light / REM / Deep 三阶段</td><td>后台周期性审查近期会话</td></tr>
+            <tr><td><b>冲突处理</b></td><td>合并重复、相对时间改绝对日期、推翻旧规则</td><td>Git 基线增量归并 + diff 交给子 Agent</td><td>晋升门控 + 排除不可信来源</td><td>硬上限倒逼合并删除过时事实</td></tr>
+            <tr><td><b>Skill 联动</b></td><td>主题文件 + 技能按需加载</td><td>consolidation 规则直接编译 SKILL.md</td><td>Deep 阶段晋升门控</td><td>后台把重复工作流沉淀为 Skill</td></tr>
+            <tr><td><b>写风险控制</b></td><td>目录锁 + 中断回滚（第三方口径）</td><td>断网、仅本地写、禁递归派生</td><td>不可信来源自动排除</td><td>写入前安全扫描、可选人工审批</td></tr>
+            <tr><td><b>主要代价</b></td><td>强绑单项目目录，跨仓库检索弱</td><td>依赖 Git 基线与 state DB 维护</td><td>多一层索引与检索栈的运维</td><td>常驻容量极小，重度依赖按需回查</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="tbl-cap">移动端表格可左右滑动查看完整对比 · 表中 OpenClaw、Hermes 两列以原文引用的社区文档口径为准</p>
+      <p>把视野拉宽，整个生态分成两派。<strong>轻量文件化分层 + 后台整理派</strong>（Claude Code / Codex / OpenClaw / Hermes / Pi）：以明文 Markdown 为核心载体，靠目录结构、预算上限和定时或事件驱动的整理维持健康度；优势是零运维、人类可直接用编辑器审阅修改、天然兼容 Git，特别适合单机开发和本地个人助手。<strong>外部记忆引擎派</strong>（A-MEM / Mem0 / Zep Graphiti / Hindsight）：引入独立图谱或混合检索服务——A-MEM 借鉴卡片盒笔记法，新记忆入库会反向触发旧记忆的标签与上下文演化；Mem0 把对话压成原子事实以降低 Token 消耗；Zep 构建双时态知识图谱，同时记录事件真实发生时间与系统写入时间，天然支持历史状态回溯。分水岭很清楚：单机开发、看重人工可改和零运维，文件化分层就够；需要跨端共享、多实体关系推理或审计历史时间线，才上外部双时态引擎。</p>
+      <p>另一条值得留意的极端路线是 Pi：核心只有 Read、Write、Edit、Bash 四个工具和按目录加载的 AGENTS.md，刻意不内置 auto-memory 与后台 Dreaming，而是把重点放在 Self-Extension——缺什么能力就让 Agent 现场写扩展脚本或 Skill，不合适直接删掉，代表"把记忆与能力保留权 100% 交还开发者"。</p>
+    </div>
+  </section>
+
+  <section class="preview card">
+    <div class="preview-head"><b>07 · 搬到 Personal Agent 会水土不服</b><span>四个本质差异</span></div>
+    <div class="preview-box">
+      <p><strong>反馈信号</strong>：Coding Agent 是反馈环境最友好的领域——能不能编译、单测过没过、CI 绿没绿，全是低延迟高确定性的客观信号。Personal Agent 没有编译器：反馈可能是用户删掉两句自己改发出去，也可能几天后才显现，甚至只是沉默。所以晋升不能照搬"任务通过即晋升"，得改用多轮采纳率、人工编辑距离、重复纠正次数作弱监督，并把门槛设为"低打扰确认"或"多次一致观察后才固化"。</p>
+      <p><strong>作用域与隔离</strong>：仓库天然是强边界，扁平 MEMORY.md 在个人场景会串味——早晨是公司技术负责人，中午给家人订机票，晚上写技术专栏。必须显式建多维命名空间：按场景与角色隔离、按实体与关系建索引、按隐私与共享边界打标，并给出查看、更正与一键遗忘入口。</p>
+      <p><strong>时间衰减与偏好漂移</strong>：代码事实变更有 Git 提交记录可对照校验，人的偏好是悄然漂移的——没人会发指令宣布"旧偏好已废弃"。所以需要区分事实半衰期（姓名、常用工具长半衰期；"本周偏好上午开会"短半衰期并带 TTL），冲突时标记旧事实的失效时间而不是粗暴覆盖。</p>
+      <p><strong>Skill 沉淀形态</strong>：Coding Agent 的 Skill 触发条件明确、步骤可脚本化、验收可自动化；Personal Agent 的 Skill 偏向软性工作流与个性化风格，比如"收到某类邮件先按我的三段式口吻拟草稿但不直接发送"，设计重点是清晰的触发边界与防打扰约束、只读可自动跑而对外发消息必须写死确认环节的授权分级、以及允许用户用一两句自然语言微调口吻。</p>
+      <div class="caveat"><b>本段证据等级：</b>四个差异来自原文对 iTechGuides 等个人助手记忆工程实践的归纳，以及对 OpenClaw、Hermes、Zep 在个人场景的观察转述，属作者观点而非各产品官方声明。</div>
+    </div>
+  </section>
+
+  <section class="preview card">
+    <div class="preview-head"><b>08 · 边界与行动</b><span>怎么用这张卡</span></div>
+    <div class="preview-box">
+      <div class="bounds">
+        <div class="bound go"><b>适合</b><ul>
+          <li>给 Coding Agent 选型或自建跨会话记忆</li>
+          <li>需要读时预算可控、人工可改的本地方案</li>
+          <li>想把经验沉淀成可回归、可回滚的 Skill</li>
+        </ul></div>
+        <div class="bound stop"><b>暂缓 / 换路线</b><ul>
+          <li>要求跨端共享与多实体关系推理</li>
+          <li>需要审计"某天某时发生了什么"的历史时间线</li>
+          <li>Personal Agent 场景指望"通过即晋升"的硬指标</li>
+        </ul></div>
+        <div class="bound how"><b>怎么验证</b><ul>
+          <li>读 <code>codex-rs/memories/README.md</code> 与 Claude Code memory 文档原文</li>
+          <li>用自己的会话轨迹跑一遍五阶段，看哪一阶段最弱</li>
+          <li>候选 Skill 先在沙箱跑历史样本再发布</li>
+        </ul></div>
+      </div>
+      <p>如果只带走一件事：把记忆系统当流水线看，而不是当仓库看。抽取阶段最容易混进噪声，召回阶段最容易被预算逼成"平时不装、要用再查"，整理阶段决定记忆会不会腐化，而只有技能晋升能把"记住"变成"下次直接做对"。原文预告下一期（Agent RSI 03）会拆 AFlow、AlphaEvolve、DGM 与 HyperAgents 等 Code 进化与工作流搜索方向。</p>
+    </div>
+  </section>
+
+  <section class="sources card">
+    <h2>来源与证据等级</h2>
+    <ol>
+      <li><a href="https://x.com/FishWoWaterA/status/2137549427598627253">推文原文</a> — 我喜欢秋天（@FishWoWaterA）X 长文《Agent RSI 02：Memory 进化与 Skill 工作流》，2026-12-28 发布。本卡的主要来源。</li>
+      <li><code>github.com/openai/codex/blob/main/codex-rs/memories/README.md</code> — 本任务直接读取核对：启动触发条件、Phase 1 抽取、Phase 2 全局归并与 Git 基线行为，均按原文口径。</li>
+      <li><code>code.claude.com/docs/en/memory</code> — 本任务直接读取核对：CLAUDE.md 与 Auto Memory 的分工、注入上限为 MEMORY.md 前 200 行或 25KB、上下文而非强制配置、/doctor prompt-audit。</li>
+      <li>Auto Dream 的开关名、阈值触发、目录锁与四阶段流程：第三方对 Claude Code v2.1.220 的实测与二进制分析口径，官方文档未收录。</li>
+      <li>OpenClaw 的混合检索、30 天半衰期衰减与 Light / REM / Deep 三阶段 Dreaming：社区文档口径，其后续策略调整属社区记录。</li>
+      <li>Hermes 的 2200 / 1375 字符额度、冻结快照与后台自改进审查：原文描述，本卡未逐项复测。</li>
+      <li>Reflexion (2023)、Voyager (2023)、MemGPT、A-MEM、Mem0、Zep、GEPA、DSPy 等论文与实现：原文参考资料表，本卡只在机制溯源处引用，未逐项复现。</li>
+    </ol>
+  </section>
+
+  <section class="footer card">
+    <strong>让记忆可回归，让技能可回滚</strong>
+    <span class="tag">agent-rsi02-memory</span>
+  </section>
+  <div class="doodles">✦ ☁︎ ✎</div>
+
+</main>
+</body>
+</html>
